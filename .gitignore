@@ -1,0 +1,10 @@
+.DS_Store
+*.swp
+*.swo
+*~
+.claude/
+.idea/
+.cursor/
+.vscode/
+.gemini/
+.zed/
