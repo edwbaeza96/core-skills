@@ -24,35 +24,37 @@ No reinstall needed — the PATH entry points to the live repo.
 ## Usage
 
 ```
-core-skills [COMMAND] [OPTIONS] [SKILLS...]
+core-skills [COMMAND]
 
 Commands:
-  setup              Register core-skills in your shell's PATH
-  list               List available skills
-  install [skills]   Install skills (default — can be omitted)
+  init     Select and install skills — interactive or fully inline
+  list     List available skills
+  setup    Register core-skills in your shell PATH
 
-Install options:
-  -g, --global           Install to $HOME (available in all projects)
-  -d, --dir <path>       Install to a specific directory
-  -t, --tools <list>     Tools: claude,cursor,zed,gemini  or  all
-  -a, --all              Install every skill in the catalogue
-  -y, --yes              Non-interactive: current dir + all tools
+Init flags (each flag provided skips the corresponding interactive step):
+  -s, --skills <list>    Skill names comma-separated, or 'all'
+  -t, --tools  <list>    Tools: claude,cursor,zed,gemini  or  'all'
+  -g, --global           Destination: $HOME (available in every project)
+  -d, --dir    <path>    Destination: specific path
 ```
 
 ## Examples
 
 ```bash
-# Guided interactive mode (prompts for destination + tools)
-core-skills go-gen-tests
+# Fully interactive — guides through skills → tools → destination
+core-skills init
 
-# Non-interactive shortcuts
-core-skills -g -a                                  # global, all skills, all tools
-core-skills -g -t claude go-gen-tests              # global, Claude Code only
-core-skills -d ~/projects/myapp -t claude,cursor go-gen-tests
-core-skills -y go-gen-tests                        # current dir, all tools, no prompts
+# Mixed: skill selected inline, tools + destination prompted
+core-skills init -s go-gen-tests
+
+# Fully inline — no prompts
+core-skills init -s all -t all -g                              # global, everything
+core-skills init -s go-gen-tests -t claude -g                  # global, Claude only
+core-skills init -s go-gen-tests,go-gen-mocks -t claude,cursor -d ~/projects/app
 
 # Utilities
 core-skills list
+core-skills setup
 ```
 
 ## How it works
@@ -111,7 +113,7 @@ Document which skills are needed in the project `Makefile` or `README`:
 
 ```makefile
 setup:
-    core-skills go-gen-tests go-gen-mocks
+    core-skills init -s go-gen-tests,go-gen-mocks -t all -d .
 ```
 
 ## Known limitations
