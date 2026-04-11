@@ -157,7 +157,7 @@ install_skill() {
 # ---------------------------------------------------------------------------
 prompt_skills() {
   local step="$1" total="$2"
-  echo ""
+  echo "" >&2
   printf "  $(_bold "Step $step/$total") — Which skills?\n\n" >&2
 
   local i=1
@@ -196,7 +196,7 @@ prompt_skills() {
 
 prompt_tools() {
   local step="$1" total="$2"
-  echo ""
+  echo "" >&2
   printf "  $(_bold "Step $step/$total") — Which tools?\n\n" >&2
   printf "    1) All tools\n" >&2
   printf "    2) Claude Code   (.claude/skills/)\n" >&2
@@ -236,7 +236,7 @@ prompt_tools() {
 
 prompt_destination() {
   local step="$1" total="$2"
-  echo ""
+  echo "" >&2
   printf "  $(_bold "Step $step/$total") — Where to install?\n\n" >&2
   printf "    1) Global  (~/.claude, ~/.cursor, ~/.zed, ~/.gemini)\n" >&2
   printf "    2) Current directory  (%s)\n" "$(pwd)" >&2
