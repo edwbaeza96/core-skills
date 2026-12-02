@@ -1,0 +1,24 @@
+{
+  "name": "core-skills",
+  "description": "Skills y agentes compartidos para Claude Code: verificación, TDD, estándar de AGENTS.md, Go hexagonal y operación con Jira y correo.",
+  "owner": {
+    "name": "Edwin Baeza"
+  },
+  "plugins": [
+    {
+      "name": "core",
+      "source": "./plugins/core",
+      "description": "Skills transversales a cualquier repo: comando único de verificación, corrección de bugs con TDD y estándar de AGENTS.md."
+    },
+    {
+      "name": "go",
+      "source": "./plugins/go",
+      "description": "Skills para servicios Go: generación de tests table-driven y procedimientos del layout hexagonal de template-ddh-go."
+    },
+    {
+      "name": "ops",
+      "source": "./plugins/ops",
+      "description": "Agentes de operación: creación validada de tickets de Jira y triage de pendientes de correo y Jira."
+    }
+  ]
+}

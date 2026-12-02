@@ -1,0 +1,7 @@
+{
+  "name": "go",
+  "description": "Skills para servicios Go: generación de tests table-driven y procedimientos del layout hexagonal de template-ddh-go.",
+  "author": {
+    "name": "Edwin Baeza"
+  }
+}

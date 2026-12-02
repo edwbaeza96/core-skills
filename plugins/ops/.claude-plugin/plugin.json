@@ -1,0 +1,7 @@
+{
+  "name": "ops",
+  "description": "Agentes de operación: creación validada de tickets de Jira y triage de pendientes de correo y Jira.",
+  "author": {
+    "name": "Edwin Baeza"
+  }
+}
