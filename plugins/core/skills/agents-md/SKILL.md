@@ -1,11 +1,11 @@
 ---
 name: agents-md
-description: Crea o audita el AGENTS.md de un repo contra el estándar del dueño (siete secciones fijas, ≤150 líneas, CLAUDE.md/GEMINI.md con @AGENTS.md, PROJECT.md ≤400 líneas, skills locales, comando único de verificación). Úsala al crear AGENTS.md, revisar si un repo cumple el estándar, recortar un AGENTS.md largo o mover contenido a PROJECT.md, README o skills.
+description: Crea o audita el AGENTS.md de un repo contra el estándar del dueño (siete secciones fijas, ≤150 líneas, CLAUDE.md/GEMINI.md con @AGENTS.md, PROJECT.md ≤400 líneas, skills locales portables en .agents/skills con symlink en .claude/skills, comando único de verificación). Úsala al crear AGENTS.md, revisar si un repo cumple el estándar, recortar un AGENTS.md largo o mover contenido a PROJECT.md, README o skills.
 ---
 
 # Crear o auditar AGENTS.md
 
-El estándar completo está en [references/estandar.md](references/estandar.md). Léelo antes de crear o auditar; esta skill solo define el procedimiento.
+El estándar completo está en [references/estandar.md](references/estandar.md) (ruta relativa a la carpeta de esta skill). Léelo antes de crear o auditar; esta skill solo define el procedimiento.
 
 ## Cuándo usarla
 
@@ -20,10 +20,10 @@ El estándar completo está en [references/estandar.md](references/estandar.md).
 Desde la raíz del repo auditado:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/skills/agents-md/scripts/check-agents-md.sh" <repo_dir>
+bash <skill_dir>/scripts/check-agents-md.sh <repo_dir>
 ```
 
-Claude Code sustituye `${CLAUDE_PLUGIN_ROOT}` por la ruta del plugin instalado al cargar esta skill. El script imprime una línea `FAIL: …` por violación y sale con `1`, u `OK: …` y sale con `0`. Verifica: existencia de `AGENTS.md`, los siete encabezados de nivel 2 en orden y literal, ≤150 líneas, título de nivel 1 en la línea 1, `CLAUDE.md` y `GEMINI.md` como archivos (no symlinks) con exactamente `@AGENTS.md`, `PROJECT.md` ≤400 líneas y sin `@PROJECT.md` en `AGENTS.md`, y el frontmatter de `.claude/skills/*/SKILL.md` (línea 1 y `name` igual a la carpeta).
+`<skill_dir>` es la ruta absoluta de la carpeta de esta skill (la que contiene este `SKILL.md`); el script está en `scripts/check-agents-md.sh`, relativa a esa carpeta. El script imprime una línea `FAIL: …` por violación y sale con `1`, u `OK: …` y sale con `0`. Verifica: existencia de `AGENTS.md`, los siete encabezados de nivel 2 en orden y literal, ≤150 líneas, título de nivel 1 en la línea 1, `CLAUDE.md` y `GEMINI.md` como archivos (no symlinks) con exactamente `@AGENTS.md`, `PROJECT.md` ≤400 líneas y sin `@PROJECT.md` en `AGENTS.md`, y para cada `.agents/skills/<slug>/SKILL.md`: frontmatter en la línea 1, `name` igual a la carpeta, `description` no vacía y de ≤1024 caracteres, solo `name` y `description` como claves, <500 líneas y <24.000 bytes, sin sustituciones ni nombres de herramientas propios de un agente, y el symlink `.claude/skills/<slug> -> ../../.agents/skills/<slug>`. Además falla si hay contenido real (no symlinks) trackeado bajo `.claude/skills/`.
 
 Reporta cada `FAIL` tal cual lo imprime el script.
 
@@ -36,6 +36,7 @@ Reporta cada `FAIL` tal cual lo imprime el script.
 - **Comandos reales:** cada comando de `## Comandos` existe en el repo (target del `Makefile`, script de `package.json`, `./mvnw`). El comando de verificación corre lo mismo que el gate de CI sin recursos remotos.
 - **Ramas y despliegue:** la rama base y el mecanismo de deploy coinciden con los workflows / cloudbuild reales del repo.
 - **Contenido prohibido:** sin personajes/roles, "ideología", plantillas de código largas, env vars ni quick start.
+- **Skills locales portables:** cada skill describe acciones ("lee el archivo", "ejecuta el comando") en lugar de nombres de herramientas de un agente, y cita sus archivos extra con rutas relativas a su carpeta (estándar §6). Lo obligatorio está en `AGENTS.md`, no solo en una skill.
 - **Idioma:** prosa en español; identificadores, comandos y bloques de código en inglés; un idioma por archivo.
 - **Referencias a PROJECT.md:** `grep -rn 'PROJECT.md' .` no devuelve referencias a secciones que ya no existen.
 
@@ -49,9 +50,9 @@ Primera línea: `cumple` / `no cumple`. Luego los `FAIL` del script y los hallaz
 2. **Clasificación:** asigna cada párrafo existente a exactamente un destino de la tabla de conservación (estándar §4). Nada se borra salvo filosofía/estilo genérico ya cubierto por las reglas globales del dueño, y eso se lista.
 3. **Evidencia:** para cada invariante y trampa candidata, busca la línea de código o el check que la respalda. Lo que no puedas respaldar no entra como invariante; repórtalo como `assumption: …` en tu respuesta, no en el archivo.
 4. **Escritura de `AGENTS.md`:** línea 1 `# <nombre-del-repo>`, los siete encabezados en orden, ≤150 líneas, contenido por sección según el estándar §2.
-5. **`CLAUDE.md` y `GEMINI.md`:** una línea `@AGENTS.md` cada uno, trackeados; ajusta `.gitignore` y quita `link-claude` / `link-gemini` del `Makefile` (estándar §3).
+5. **`CLAUDE.md` y `GEMINI.md`:** una línea `@AGENTS.md` cada uno, trackeados; ajusta `.gitignore` (incluido des-ignorar los symlinks de `.claude/skills/`) y quita `link-claude` / `link-gemini` del `Makefile` (estándar §3).
 6. **`PROJECT.md`:** si supera 400 líneas, divide en `docs/domain/<tema>.md` y deja un índice; actualiza toda referencia a secciones movidas (estándar §5). Si no existe, no lo crees.
-7. **Skills locales:** solo si hay procedimientos o plantillas que extraer (estándar §6).
-8. **Comando de verificación:** si falta, créalo según el estándar §7 y ejecútalo (skill `core:verify`).
+7. **Skills locales:** solo si hay procedimientos o plantillas que extraer (estándar §6). Fuente única en `.agents/skills/<slug>/SKILL.md` y, por cada una, el symlink relativo trackeado `.claude/skills/<slug> -> ../../.agents/skills/<slug>` (`ln -s ../../.agents/skills/<slug> .claude/skills/<slug>`; `git ls-files -s .claude/skills` debe mostrar modo `120000`). Si el repo tenía skills en `.claude/skills/`, muévelas con `git mv` antes de crear los symlinks.
+8. **Comando de verificación:** si falta, créalo según el estándar §7 y ejecútalo (skill `verify`).
 9. **Validación:** corre el script de la sección Auditar hasta obtener `OK`, y haz los chequeos manuales.
 10. **Reporte:** archivos creados / modificados, tabla `sección original → destino` (y lo eliminado), salida real del script y del comando de verificación, y los `assumption:` pendientes.
