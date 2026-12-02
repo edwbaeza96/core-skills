@@ -1,6 +1,6 @@
 {
   "name": "ops",
-  "description": "Agentes de operación: creación validada de tickets de Jira y triage de pendientes de correo y Jira.",
+  "description": "Skills de operación: creación validada de issues de Jira con preview y confirmación, y triage de solo lectura de correos pendientes contra el estado real en Jira.",
   "author": {
     "name": "Edwin Baeza"
   }

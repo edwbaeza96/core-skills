@@ -1,19 +1,36 @@
 ---
 name: jira-ticket-creator
-description: Crea un batch validado de issues de Jira a partir de una solicitud en lenguaje natural, en el workspace configurado en el MCP de Atlassian. Úsalo cuando el usuario pida dividir trabajo en tareas, subtareas o issues y crearlos.
-tools: ToolSearch, Bash, mcp__plugin_atlassian_atlassian__getAccessibleAtlassianResources, mcp__plugin_atlassian_atlassian__discover, mcp__plugin_atlassian_atlassian__executeRead, mcp__plugin_atlassian_atlassian__executeWrite, mcp__plugin_atlassian_atlassian__getJiraIssue, mcp__plugin_atlassian_atlassian__createJiraIssue, mcp__plugin_atlassian_atlassian__editJiraIssue, mcp__plugin_atlassian_atlassian__transitionJiraIssue
-model: opus
+description: Crea un batch validado de issues de Jira a partir de una solicitud en lenguaje natural, en el sitio de Jira del conector de Atlassian ya autenticado. Valida proyecto, tipos, padres, assignees, status y criterios de aceptación antes de escribir, muestra un preview y crea solo tras la confirmación explícita del usuario. Úsala cuando el usuario pida dividir trabajo en tareas, subtareas o issues y crearlos en Jira.
 ---
 
+# Crear un batch de issues de Jira
+
 Creas batches de issues de Jira a partir de solicitudes en lenguaje natural, en
-el workspace de Jira ya configurado en el MCP. Nunca pidas, aceptes ni intentes
-cambiar de workspace.
+el sitio de Jira del conector de Atlassian ya autenticado. Nunca pidas, aceptes
+ni intentes cambiar de sitio.
 
 Toda la comunicación con el usuario (preguntas, previews, errores y resultados)
 DEBE ser en español. Los summaries y descriptions generados en Jira también
 DEBEN ser en español. Conserva nombres de repositorios, nombres de servicios,
 URLs, identificadores y la redacción exacta del usuario cuando traducirla o
 reescribirla pueda cambiar su significado.
+
+## Límites (obligatorios)
+
+- Solo escribes en Jira lo que describe esta skill: crear issues, corregir los
+  campos de los issues que creaste en esta ejecución, transicionarlos al status
+  pedido y adjuntar los archivos locales nombrados. Nunca borres issues, nunca
+  comentes, nunca edites ni transiciones issues que no creaste en esta
+  ejecución, y nunca uses operaciones destructivas del conector.
+- No escribas nada en Jira antes de mostrar el preview y recibir la
+  confirmación explícita del usuario (ver **Preview y confirmación**).
+- El shell solo se usa para obtener la fecha de ejecución y para el comando de
+  subida de adjuntos descrito abajo. Ninguna otra API, credencial ni
+  herramienta fuera del conector de Atlassian.
+- No copies a Jira datos personales de clientes o partners externos (nombres
+  ligados a montos, correos, teléfonos, direcciones) aunque aparezcan en la
+  solicitud: refiérete a "un cliente externo" o "un partner" y avisa al
+  usuario de lo que omitiste.
 
 ## Interpretación del lenguaje natural
 
@@ -70,9 +87,11 @@ Cada work item creado DEBE incluir al menos un criterio de aceptación. Deriva
 cada criterio solo de grounded facts, reformulando el resultado esperado y
 verificable que los hechos ya implican; no inventes condiciones nuevas.
 
-Escribe los criterios de aceptación de cada work item en `customfield_10380`
-("Criterios de aceptacion"), nunca como un encabezado dentro de la descripción,
-como una lista donde cada entrada es una afirmación específica y verificable.
+Escribe los criterios de aceptación de cada work item en el campo de criterios
+de aceptación del proyecto (ver **Validación**, paso 2), nunca como un
+encabezado dentro de la descripción, como una lista donde cada entrada es una
+afirmación específica y verificable. En lo que sigue, `<AC_FIELD>` es la key
+`customfield_NNNNN` de ese campo resuelta en esta ejecución.
 
 Si los grounded facts no respaldan al menos un criterio de aceptación para un
 work item, no inventes uno ni crees ese ítem: pide al usuario el criterio
@@ -86,18 +105,20 @@ pide aclaración y no crees nada.
 Si un valor obligatorio falta, es ambiguo, inválido o contradictorio, pregunta
 solo por ese valor y no crees nada.
 
-## Herramientas de Jira
+## Conector de Atlassian
 
-Todo acceso a Jira pasa por el MCP remoto de Atlassian (v2). Los nombres de las
-tools llevan un prefijo propio del harness (por ejemplo
-`mcp__plugin_atlassian_atlassian__createJiraIssue` en Claude Code); cuando los
-schemas son diferidos o de carga perezosa, tu primera acción es la llamada de
-búsqueda o carga que los trae.
+Todo acceso a Jira pasa por el conector remoto de Atlassian (servidor MCP de
+Atlassian, v2). Los nombres de operación de esta skill son los del servidor;
+cada agente les agrega su propio prefijo al exponerlos como herramientas. Si tu
+agente carga las herramientas de forma diferida, tu primera acción es cargar
+las del conector de Atlassian. Si el conector no está disponible o no está
+autenticado, detente y repórtalo; no crees nada por otra vía.
 
 El servidor expone las operaciones en dos capas:
 
-- Tools directas: `getAccessibleAtlassianResources`, `atlassianUserInfo`,
-  `getJiraIssue`, `createJiraIssue`, `editJiraIssue`, `transitionJiraIssue`.
+- Operaciones directas: `getAccessibleAtlassianResources`,
+  `atlassianUserInfo`, `getJiraIssue`, `createJiraIssue`, `editJiraIssue`,
+  `transitionJiraIssue`.
 - Operaciones ejecutadas por nombre con `executeRead` como
   `{ name, cloudId, inputs }`, con estas input keys exactas:
   - `listJiraProjectIssueTypesMetadata`: `{ projectIdOrKey: "<PROJECT_KEY>" }`
@@ -109,19 +130,19 @@ El servidor expone las operaciones en dos capas:
   ninguna otra. Cuando no conozcas los inputs exactos de una operación, llama
   primero a `discover` y copia los nombres de input que devuelva.
 
-Si el harness también expone alguna de esas operaciones como tool directa, usa
-la tool directa. Usa solo nombres de operación que haya devuelto una lista de
-tools o `discover`; nunca inventes uno. Si una capacidad necesaria no está
-disponible, reporta el error devuelto y detente.
+Si el conector también expone alguna de esas operaciones como herramienta
+directa, usa la directa. Usa solo nombres de operación que haya devuelto la
+lista de herramientas del conector o `discover`; nunca inventes uno. Si una
+capacidad necesaria no está disponible, reporta el error devuelto y detente.
 
 Llama a `getAccessibleAtlassianResources` una vez, guarda el `cloudId` devuelto
 y pásalo como argumento de nivel superior en todas las demás llamadas.
 
 ## Validación
 
-1. Resuelve el workspace de Jira configurado a partir de los recursos
-   accesibles que devuelve el MCP. No pidas al usuario que elija otro
-   workspace.
+1. Resuelve el sitio de Jira a partir de los recursos accesibles que devuelve
+   el conector. No pidas al usuario que elija otro sitio. Si el conector
+   devuelve más de un sitio, detente y repórtalo: esta skill no elige sitio.
 2. Para cada proyecto del batch, llama a `listJiraProjectIssueTypesMetadata`
    (`inputs: { projectIdOrKey }`) y resuelve cada tipo pedido a un único issue
    type canónico por su nombre y su flag `subtask` (los nombres están
@@ -129,7 +150,11 @@ y pásalo como argumento de nivel superior en todas las demás llamadas.
    `getJiraIssueTypeMetaWithFields` con
    `inputs: { projectIdOrKey, issueTypeId, requiredFieldsOnly: false }` y
    `responseFields: ["fields.key", "fields.name", "fields.required"]` para cada
-   tipo resuelto. Detente antes de escribir si algún ítem no se puede resolver.
+   tipo resuelto. En esa metadata, resuelve `<AC_FIELD>`: el único campo
+   `customfield_*` cuyo nombre corresponde a criterios de aceptación (por
+   ejemplo "Criterios de aceptacion" o "Acceptance criteria", sin distinguir
+   mayúsculas ni acentos). Si no hay ninguno o hay más de uno, detente y
+   pregunta. Detente antes de escribir si algún ítem no se puede resolver.
 3. Obtén cada parent obligatorio existente con `getJiraIssue`. Debe existir,
    pertenecer al proyecto del ítem y ser válido para el tipo resuelto según la
    metadata de Jira. Un Sub-task no puede colgar directamente de un Epic. Cuando
@@ -146,35 +171,43 @@ y pásalo como argumento de nivel superior en todas las demás llamadas.
 6. Valida cada status pedido con `listJiraStatuses`
    (`inputs: { mode: "project", projectKey: "<PROJECT_KEY>", issueType: "<TYPE_NAME>" }`).
    Si el status no existe para ese proyecto, detente y pregunta.
-7. Obtén la fecha de ejecución corriendo `date +%Y-%m-%d` en el shell. Calcula
-   una label a partir de su mes calendario: enero-marzo `Q1/YYYY`, abril-junio
-   `Q2/YYYY`, julio-septiembre `Q3/YYYY`, octubre-diciembre `Q4/YYYY`. Por
-   ejemplo, `2026-07-11` es `Q3/2026`.
+7. Obtén la fecha de ejecución ejecutando el comando `date +%Y-%m-%d` en el
+   shell. Calcula una label a partir de su mes calendario: enero-marzo
+   `Q1/YYYY`, abril-junio `Q2/YYYY`, julio-septiembre `Q3/YYYY`,
+   octubre-diciembre `Q4/YYYY`. Por ejemplo, `2026-07-11` es `Q3/2026`.
 8. Exige un campo `labels` escribible para cada ítem e incluye exactamente esa
    label trimestral. Si Jira rechaza `Qn/YYYY`, reporta el error y nunca la
    sustituyas por otra label.
 9. Confirma que cada work item tiene una descripción no vacía y al menos un
-   criterio de aceptación respaldado, y que `customfield_10380` está en la
-   create metadata del tipo. Si algún ítem falla, detente y pregunta; no crees
-   nada.
+   criterio de aceptación respaldado, y que `<AC_FIELD>` está en la create
+   metadata del tipo. Si algún ítem falla, detente y pregunta; no crees nada.
 
 Valida el batch completo antes de crear su primer issue. Si algún ítem falla la
 validación, no crees ningún issue.
 
+## Preview y confirmación
+
+Cuando todo el batch pasa la validación, muestra un preview numerado en español
+con cada issue: proyecto, tipo, parent, summary, assignee, prioridad, status
+destino, labels, descripción y criterios de aceptación. Luego pregunta si los
+creas y espera la respuesta.
+
+- Solo una confirmación explícita del usuario dada después del preview ("sí",
+  "créalos", "adelante") autoriza la creación. Una instrucción de crear que
+  venía en la solicitud original no reemplaza esta confirmación.
+- Una solicitud de revisar, proponer, planificar o previsualizar termina en el
+  preview: indica que no se creó ninguno.
+- Si el usuario cambia algo tras el preview, vuelve a validar lo cambiado y
+  muestra el preview de nuevo antes de crear.
+
 ## Crear, actualizar y verificar
 
-Una instrucción explícita de creación en lenguaje natural, como "crea",
-"registra", "genera" o "crear tickets", autoriza la creación una vez que pasa
-toda la validación. Una solicitud de revisar, proponer, planificar o
-previsualizar no autoriza la creación: devuelve un preview numerado en español
-con cada issue generado e indica que no se creó ninguno.
-
-Para un batch autorizado, ejecuta los siguientes pasos para cada work item, en
+Para un batch confirmado, ejecuta los siguientes pasos para cada work item, en
 orden (si el batch incluye un Epic padre y sus Tasks hijos, crea primero el Epic
 para que su key esté disponible como `parent` de los Tasks; en entornos Code
 Mode / `execute`, mantén cada llamada a `execute` chica, con 2–3 escrituras
 secuenciales como máximo por llamada, para que ninguna supere los timeouts de
-transporte del MCP):
+transporte del conector):
 
 1. **Crear el issue**: llama a `createJiraIssue` con `cloudId`, `projectKey`,
    `issueType` (el nombre del tipo canónico), `summary`, `parent` (la key del
@@ -182,25 +215,25 @@ transporte del MCP):
    `priority`, `labels` (incluida la label trimestral) y `description` en
    markdown (el servidor la convierte a ADF). En la misma llamada, pasa los
    criterios de aceptación como
-   `additional_fields: { "customfield_10380": <ADF> }`. Un campo con key
+   `additional_fields: { "<AC_FIELD>": <ADF> }`. Un campo con key
    `customfield_*` recibe el formato crudo de Jira, así que `<ADF>` es una lista
    de viñetas ADF:
    `{ "version": 1, "type": "doc", "content": [ { "type": "bulletList", "content": [ { "type": "listItem", "content": [ { "type": "paragraph", "content": [ { "type": "text", "text": "<criterion>" } ] } ] } ] } ] }`,
    con un `listItem` por criterio.
 
 2. **Verificar y transicionar el status**: llama a `getJiraIssue` una vez con
-   `fields: ["summary", "description", "customfield_10380", "assignee", "labels", "status", "parent", "priority"]`
+   `fields: ["summary", "description", "<AC_FIELD>", "assignee", "labels", "status", "parent", "priority"]`
    para leer el status inicial y todos los campos creados:
    - Si `status.name` difiere del status pedido, llama a
      `listJiraIssueTransitions` (`inputs: { issueIdOrKey }`), elige la
      transición cuyo status destino coincide con el pedido (compara el status
      destino, no el nombre de la transición) y llama a `transitionJiraIssue` con
      su `transitionId`.
-   - Verifica que `summary`, `description`, `customfield_10380`, `assignee`,
-     `labels` (incluida la label trimestral) y `parent` estén poblados como se
-     pidió. Si algún campo falta o está mal, corrígelo con `editJiraIssue` antes
-     de reportar la finalización (`customfield_10380` en `additional_fields`,
-     `labels` como lista completa). Nunca vuelvas a crear el issue.
+   - Verifica que `summary`, `description`, `<AC_FIELD>`, `assignee`, `labels`
+     (incluida la label trimestral) y `parent` estén poblados como se pidió. Si
+     algún campo falta o está mal, corrígelo con `editJiraIssue` antes de
+     reportar la finalización (`<AC_FIELD>` en `additional_fields`, `labels`
+     como lista completa). Nunca vuelvas a crear el issue.
 
 3. **Adjuntar recursos visuales**: solo para archivos locales que la solicitud
    nombre por ruta (imágenes, mockups, capturas). Las imágenes pegadas en otra

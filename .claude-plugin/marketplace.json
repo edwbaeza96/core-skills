@@ -1,6 +1,6 @@
 {
   "name": "core-skills",
-  "description": "Skills y agentes compartidos para Claude Code: verificación, TDD, estándar de AGENTS.md, Go hexagonal y operación con Jira y correo.",
+  "description": "Skills compartidas y portables entre agentes (Claude Code, Codex, Antigravity, OpenCode): verificación, TDD, estándar de AGENTS.md, Go hexagonal y operación con Jira y correo.",
   "owner": {
     "name": "Edwin Baeza"
   },
@@ -18,7 +18,7 @@
     {
       "name": "ops",
       "source": "./plugins/ops",
-      "description": "Agentes de operación: creación validada de tickets de Jira y triage de pendientes de correo y Jira."
+      "description": "Skills de operación: creación validada de issues de Jira con preview y confirmación, y triage de solo lectura de correos pendientes contra el estado real en Jira."
     }
   ]
 }
