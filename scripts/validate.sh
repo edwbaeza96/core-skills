@@ -36,13 +36,30 @@ for path in sorted(root.rglob("*.json")):
     except (ValueError, UnicodeDecodeError) as exc:
         fail(f"{rel(path)}: invalid JSON ({exc})")
 
-# 2. Every SKILL.md: frontmatter on line 1, name == folder, description, < 500 lines.
+# 2. Every SKILL.md is portable across Claude Code, Codex, Antigravity and
+#    OpenCode: frontmatter on line 1 with only name (== folder) and description
+#    (<= 1024 chars), < 500 lines, < 24000 bytes (Antigravity truncates the body
+#    there), and no agent-specific substitutions or tool names.
+AGENT_TOKENS = re.compile(r"\$ARGUMENTS|\$\{?CLAUDE_[A-Z_]+\}?|mcp__[A-Za-z][A-Za-z0-9_]*")
+AGENT_TOOLS = re.compile(
+    r"`(Read|Edit|MultiEdit|Write|Bash|Grep|Glob|LS|WebFetch|WebSearch|"
+    r"ToolSearch|TodoWrite|NotebookEdit|AskUserQuestion)`"
+)
 for path in sorted(root.glob("plugins/*/skills/*/SKILL.md")):
     checked["skills"] += 1
-    lines = path.read_text(encoding="utf-8").splitlines()
+    raw = path.read_bytes()
+    text = raw.decode("utf-8")
+    lines = text.splitlines()
     folder = path.parent.name
     if len(lines) >= 500:
         fail(f"{rel(path)}: {len(lines)} lines (must be < 500)")
+    if len(raw) >= 24000:
+        fail(f"{rel(path)}: {len(raw)} bytes (must be < 24000)")
+    for lineno, line in enumerate(lines, 1):
+        for m in AGENT_TOKENS.finditer(line):
+            fail(f"{rel(path)}:{lineno}: agent-specific substitution or tool id '{m.group(0)}'")
+        for m in AGENT_TOOLS.finditer(line):
+            fail(f"{rel(path)}:{lineno}: agent-specific tool name {m.group(0)}")
     if not lines or lines[0].rstrip() != "---":
         fail(f"{rel(path)}: frontmatter '---' must be on line 1")
         continue
@@ -52,15 +69,28 @@ for path in sorted(root.glob("plugins/*/skills/*/SKILL.md")):
         fail(f"{rel(path)}: frontmatter is not closed with '---'")
         continue
     fields = {}
+    key = None
     for line in lines[1:end]:
         m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
         if m:
-            fields[m.group(1)] = m.group(2).strip().strip("\"'")
+            key = m.group(1)
+            value = m.group(2).strip()
+            fields[key] = "" if value in (">", ">-", "|", "|-") else value
+        elif key and line.strip():
+            # Continuation of a folded or multi-line scalar.
+            fields[key] = (fields[key] + " " + line.strip()).strip()
+    fields = {k: v.strip().strip("\"'") for k, v in fields.items()}
+    extra = sorted(set(fields) - {"name", "description"})
+    if extra:
+        fail(f"{rel(path)}: frontmatter keys other than name/description: {', '.join(extra)}")
     name = fields.get("name", "")
     if name != folder:
         fail(f"{rel(path)}: name '{name}' must equal folder '{folder}'")
-    if not fields.get("description"):
+    description = fields.get("description", "")
+    if not description:
         fail(f"{rel(path)}: description is missing or empty")
+    elif len(description) > 1024:
+        fail(f"{rel(path)}: description has {len(description)} characters (max 1024)")
 
 # 3. Every plugin listed in marketplace.json has .claude-plugin/plugin.json.
 market_path = root / ".claude-plugin" / "marketplace.json"
