@@ -5,21 +5,21 @@ description: Genera tests de Go table-driven con mocks de mockery y testify. Sop
 
 # Generador de tests de Go
 
-Genera tests unitarios completos para el archivo Go indicado en $ARGUMENTS (o el archivo abierto o en discusión si no se pasa argumento).
+Genera tests unitarios completos para el archivo Go que indique el usuario (o el archivo abierto o en discusión si no indica ninguno).
 
 ---
 
 ## Step 0 — Detectar la arquitectura
 
-Antes de escribir cualquier test, determina la arquitectura del proyecto ejecutando:
+Antes de escribir cualquier test, determina la arquitectura del proyecto buscando archivos que coincidan con estos patrones:
 
 ```
-Glob: internal/domain/ports/**/*.go
-Glob: internal/implementation/**/*.go
-Glob: internal/infrastructure/adapters/**/*.go
+internal/domain/ports/**/*.go
+internal/implementation/**/*.go
+internal/infrastructure/adapters/**/*.go
 ```
 
-**Si esas rutas existen → el proyecto usa arquitectura hexagonal.** Lee [references/hexagonal.md](references/hexagonal.md) y aplica la sub-sección de la capa del archivo objetivo (H1–H4), además de los pasos generales de este archivo.
+**Si esas rutas existen → el proyecto usa arquitectura hexagonal.** Lee [references/hexagonal.md](references/hexagonal.md) (ruta relativa a la carpeta de esta skill) y aplica la sub-sección de la capa del archivo objetivo (H1–H4), además de los pasos generales de este archivo.
 
 **Si no existen → modo estándar.** Sigue solo los pasos generales; no leas la referencia hexagonal.
 
@@ -40,7 +40,7 @@ Lee el archivo y extrae:
 
 Para cada dependencia inyectada por el constructor:
 1. Verifica si es una interfaz (busca `interface{` en su declaración) o un tipo concreto.
-2. Busca la definición de la interfaz en el proyecto: `Grep` del nombre del tipo en `**/*.go`.
+2. Busca la definición de la interfaz en el proyecto: busca el nombre del tipo en el contenido de `**/*.go`.
 3. En proyectos hexagonales las interfaces (ports) viven en `internal/domain/ports/`; verifícalo, pero no lo des por hecho.
 
 ---
@@ -48,8 +48,8 @@ Para cada dependencia inyectada por el constructor:
 ## Step 3 — Encontrar los mocks existentes
 
 Busca mocks ya generados en el proyecto:
-- `Glob` de `mocks/**/*.go`, `mock_*/**/*.go`, `**/mock_*.go`
-- `Grep` de `//go:generate mockery` en los archivos fuente para saber qué mocks existen
+- Archivos que coincidan con `mocks/**/*.go`, `mock_*/**/*.go` o `**/mock_*.go`.
+- El texto `//go:generate mockery` en los archivos fuente, para saber qué mocks existen.
 
 Si los mocks existen, úsalos directamente. Si no, anota qué interfaces necesitan mock e indica al usuario que ejecute `mockery` antes de que los tests compilen.
 

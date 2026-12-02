@@ -242,4 +242,4 @@ internal/implementation/<name>/mocks/       ← mocks for ports used by the serv
 internal/infrastructure/driver/rest/mocks/  ← mocks for service interfaces used by handlers
 ```
 
-Si el proyecto usa un único directorio `mocks/` en la raíz, usa ese; confírmalo siempre con `Glob mocks/**/*.go`.
+Si el proyecto usa un único directorio `mocks/` en la raíz, usa ese; confírmalo siempre buscando archivos que coincidan con `mocks/**/*.go`.

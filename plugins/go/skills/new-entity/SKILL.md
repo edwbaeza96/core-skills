@@ -43,9 +43,9 @@ Para una entidad `{Entity}` / `snake_case` `{entity}` / plural `{entities}`:
    - Éxito: `SendSuccess(fctx, status, result)`.
    - Rutas en `kebab-case` plural registradas en `RegisterRoutes(group fiber.Router)`.
 6. **`internal/application/{entity}_test.go`**
-   - Tests unitarios con mocks, siguiendo la skill `go:app-tests`.
+   - Tests unitarios con mocks, siguiendo la skill `app-tests`.
 7. **Kinds de error nuevos:**
-   - Declararlos en `errcodes.go` y mapearlos en `HTTPStatus()` siguiendo la skill `go:error-flow`.
+   - Declararlos en `errcodes.go` y mapearlos en `HTTPStatus()` siguiendo la skill `error-flow`.
 
 ## Archivos a modificar
 
@@ -65,7 +65,7 @@ Para una entidad `{Entity}` / `snake_case` `{entity}` / plural `{entities}`:
 
 ```bash
 go build ./... && go vet ./... && go test ./...
-bash "${CLAUDE_PLUGIN_ROOT}/skills/hex-audit/check.sh"
+bash <skill_dir>/../hex-audit/check.sh
 ```
 
-El segundo comando es el script de la skill `go:hex-audit`; córrelo desde dentro del repo auditado.
+El segundo comando es el script de la skill `hex-audit`: `<skill_dir>` es la carpeta de esta skill y `../hex-audit/check.sh` es relativa a ella (las dos skills se instalan juntas). Córrelo desde dentro del repo auditado. Si `hex-audit` no está instalada, omite ese comando y repórtalo.

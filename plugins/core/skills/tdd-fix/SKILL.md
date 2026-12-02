@@ -24,7 +24,7 @@ Si el test pasa sin cambiar el código, el bug no está reproducido: revisa la h
 ## 3. Verde y verificación
 
 1. Ejecuta el test de regresión: ahora debe pasar. Muestra el output.
-2. Ejecuta el comando único de verificación del repo (skill `core:verify`: `AGENTS.md` § "Comandos", o `make verify` / `pnpm verify` / `./mvnw -B verify`). Pega la cola real del output.
+2. Ejecuta el comando único de verificación del repo (skill `verify`: `AGENTS.md` § "Comandos", o `make verify` / `pnpm verify` / `./mvnw -B verify`). Pega la cola real del output.
 3. Si otro test se rompe:
    - describe el comportamiento viejo y el nuevo es lo que se pidió → actualízalo y avísalo;
    - el código no hace lo que debería → el test tiene razón; arregla el código.

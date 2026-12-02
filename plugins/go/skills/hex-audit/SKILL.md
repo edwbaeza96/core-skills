@@ -14,10 +14,10 @@ La auditoría tiene dos partes: un script automatizado para reglas sintácticas 
 Desde cualquier carpeta dentro del repo auditado (el script hace `cd` a `git rev-parse --show-toplevel`):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/skills/hex-audit/check.sh"
+bash <skill_dir>/check.sh
 ```
 
-`${CLAUDE_PLUGIN_ROOT}` lo sustituye Claude Code por la ruta del plugin instalado al cargar esta skill. El comentario `Usage:` dentro de `check.sh` todavía menciona `.agents/skills/hex-audit/check.sh` (la ruta original en template-ddh-go); el script es idéntico al original y funciona igual desde cualquiera de las dos ubicaciones.
+`<skill_dir>` es la ruta absoluta de la carpeta de esta skill (la que contiene este `SKILL.md`); `check.sh` está en esa carpeta. El comentario `Usage:` dentro de `check.sh` menciona `.agents/skills/hex-audit/check.sh` (la ruta original en template-ddh-go); el script es idéntico al original y funciona igual desde cualquier ubicación.
 
 - **`FAIL`:** violación de reglas arquitectónicas; se corrige antes de dar la tarea por terminada.
 - **`WARN`:** advertencia que requiere justificación (por ejemplo, imports en `application` hacia clientes concretos de `driven`).
