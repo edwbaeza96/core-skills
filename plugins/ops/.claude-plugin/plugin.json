@@ -2,6 +2,6 @@
   "name": "ops",
   "description": "Skills de operación: creación validada de issues de Jira con preview y confirmación, y triage de solo lectura de correos pendientes contra el estado real en Jira.",
   "author": {
-    "name": "Edwin Baeza"
+    "name": "core-skills maintainers"
   }
 }

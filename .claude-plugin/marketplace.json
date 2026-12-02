@@ -2,7 +2,7 @@
   "name": "core-skills",
   "description": "Skills compartidas y portables entre agentes (Claude Code, Codex, Antigravity, OpenCode): verificación, TDD, estándar de AGENTS.md, Go hexagonal y operación con Jira y correo.",
   "owner": {
-    "name": "Edwin Baeza"
+    "name": "core-skills maintainers"
   },
   "plugins": [
     {
