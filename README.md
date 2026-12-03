@@ -31,6 +31,7 @@ Estas skills solo aplican a repos con el layout hexagonal de template-ddh-go. En
 
 - `jira-ticket-creator`: crea un batch validado de issues de Jira desde lenguaje natural; muestra un preview y crea solo tras tu confirmación.
 - `follow-ups`: triage de solo lectura de correos pendientes y su estado real en Jira.
+- `change-ticket`: asegura que cada cambio de código tenga su ticket de Jira antes de la rama, el commit o el PR; elige el proyecto según el repo con `routing.md`, muestra un preview y crea solo tras tu confirmación.
 
 Requieren que el agente tenga conectados y autenticados los conectores (servidores MCP) de Atlassian y, para `follow-ups`, de Gmail.
 
