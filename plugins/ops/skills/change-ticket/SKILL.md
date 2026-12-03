@@ -141,14 +141,17 @@ criterios. Si falta un hecho necesario, pregúntalo.
    `listJiraIssueTransitions`, elige por status destino (no por nombre de la
    transición) y aplica `transitionJiraIssue`. Si no hay transición directa,
    repórtalo; no encadenes transiciones por tu cuenta.
-6. Si hay ticket de origen, enlázalo: descubre con `discover` la operación de
-   enlace entre issues del conector y úsala con el tipo de enlace "Relates".
-   Si el conector no la ofrece, deja la key de origen en `Relacionados` y
-   repórtalo.
+6. Si hay ticket de origen, enlázalo con `createJiraIssueLink` (se ejecuta con
+   `executeWrite`; inputs `linkType`, `inwardIssue`, `outwardIssue`), usando el
+   tipo de enlace de relación simple que devuelva `listJiraIssueLinkTypes`
+   (por ejemplo "Relates"). Es la única operación de `executeWrite` que esta
+   skill usa. Si falla o el conector no la ofrece, deja la key de origen en
+   `Relacionados` y repórtalo.
 
 Las operaciones `listJiraProjectIssueTypesMetadata`,
-`getJiraIssueTypeMetaWithFields` y `listJiraIssueTransitions` se ejecutan por
-nombre con `executeRead` como `{ name, cloudId, inputs }`. Llama una vez a
+`getJiraIssueTypeMetaWithFields`, `listJiraIssueTransitions` y
+`listJiraIssueLinkTypes` se ejecutan por nombre con `executeRead` como
+`{ name, cloudId, inputs }`. Llama una vez a
 `getAccessibleAtlassianResources` y reutiliza el `cloudId`; si devuelve más de
 un sitio, detente y pregunta. Usa solo nombres de operación que el conector
 liste o que devuelva `discover`. No reintentes una creación con resultado
