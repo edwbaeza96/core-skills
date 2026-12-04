@@ -1,0 +1,7 @@
+{
+  "name": "core",
+  "description": "Skills transversales a cualquier repo: comando único de verificación, corrección de bugs con TDD y estándar de AGENTS.md.",
+  "author": {
+    "name": "core-skills maintainers"
+  }
+}

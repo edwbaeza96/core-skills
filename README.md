@@ -1,124 +1,103 @@
 # core-skills
 
-A central repository of reusable AI skills that work across Claude Code, Cursor, Zed, and Gemini CLI.
+Marketplace privado de skills compartidas, portables entre Claude Code, Codex, Antigravity (`agy`) y OpenCode. Las skills están agrupadas en tres plugins; Claude Code y Codex instalan cada plugin por separado (las skills quedan con el prefijo del plugin, por ejemplo `core:verify`), y Antigravity y OpenCode instalan las skills sueltas con `npx skills`.
 
-Write each skill once — `core-skills` distributes it to the format each tool expects.
+El CLI bash anterior fue retirado.
 
-## Installation (one-time)
+## Plugins
 
-```bash
-git clone git@github.com:edwbaeza96/core-skills.git ~/.core-skills
-~/.core-skills/install
-source ~/.zshrc   # or ~/.bashrc
-```
+### `core`: transversal a cualquier repo
 
-After that, `core-skills` is available in any terminal from any directory.
+- `verify`: ejecuta el comando único de verificación del repo (`AGENTS.md` § "Comandos", o `make verify` / `pnpm verify` / `./mvnw -B verify`) y reporta la cola real del output.
+- `tdd-fix`: corrige un bug con un test de regresión que falla primero, fix mínimo y verificación.
+- `agents-md`: crea o audita el `AGENTS.md` de un repo contra el estándar v2, incluidas las skills locales en `.agents/skills/` con symlink en `.claude/skills/` (incluye `scripts/check-agents-md.sh`).
 
-**To update:**
-```bash
-cd ~/.core-skills && git pull
-```
+### `go`: servicios Go
 
-No reinstall needed — the PATH entry points to the live repo.
+- `go-gen-tests`: genera tests table-driven con mocks de mockery y testify; modo hexagonal en `references/hexagonal.md`.
 
-## Usage
+Estas skills solo aplican a repos con el layout hexagonal de template-ddh-go. En esos repos, `AGENTS.md` del repo manda sobre estas skills, y `PROJECT.md` describe el dominio actual:
 
-```
-core-skills [COMMAND]
+- `new-entity`: slice vertical completo de una entidad nueva (7 archivos + wiring).
+- `new-endpoint`: endpoint u operación nueva en una entidad existente.
+- `new-client`: driven client HTTP para un servicio externo, sin interfaz.
+- `new-cache`: cache adapter de Redis (cache-aside) para una entidad.
+- `error-flow`: crear un `Kind` nuevo o decidir cómo manejar un error en cada capa.
+- `app-tests`: tests unitarios de application services con mocks de ports.
+- `auth0`: autenticación Auth0 (JWKS) y permisos en rutas HTTP.
+- `hex-audit`: auditoría de la arquitectura (`check.sh` + checklist manual).
 
-Commands:
-  init     Select and install skills — interactive or fully inline
-  list     List available skills
-  setup    Register core-skills in your shell PATH
+### `ops`: operación con Jira y correo
 
-Init flags (each flag provided skips the corresponding interactive step):
-  -s, --skills <list>    Skill names comma-separated, or 'all'
-  -t, --tools  <list>    Tools: claude,cursor,zed,gemini  or  'all'
-  -g, --global           Destination: $HOME (available in every project)
-  -d, --dir    <path>    Destination: specific path
-```
+- `jira-ticket-creator`: crea un batch validado de issues de Jira desde lenguaje natural; muestra un preview y crea solo tras tu confirmación.
+- `follow-ups`: triage de solo lectura de correos pendientes y su estado real en Jira.
+- `change-ticket`: asegura que cada cambio de código tenga su ticket de Jira antes de la rama, el commit o el PR; elige el proyecto según el repo con `routing.md`, muestra un preview y crea solo tras tu confirmación.
 
-## Examples
+Requieren que el agente tenga conectados y autenticados los conectores (servidores MCP) de Atlassian y, para `follow-ups`, de Gmail.
 
-```bash
-# Fully interactive — guides through skills → tools → destination
-core-skills init
+## Instalación por agente
 
-# Mixed: skill selected inline, tools + destination prompted
-core-skills init -s go-gen-tests
+El repo es privado: cada herramienta lo clona con las credenciales de git de la máquina (SSH o el helper de credenciales de HTTPS). `<owner>/<repo>` es el repo de GitHub de este marketplace.
 
-# Fully inline — no prompts
-core-skills init -s all -t all -g                              # global, everything
-core-skills init -s go-gen-tests -t claude -g                  # global, Claude only
-core-skills init -s go-gen-tests,go-gen-mocks -t claude,cursor -d ~/projects/app
-
-# Utilities
-core-skills list
-core-skills setup
-```
-
-## How it works
-
-Each skill lives in `skills/<name>/SKILL.md` — a single file with YAML frontmatter + markdown body.
-
-`core-skills` copies that file to the right location for each tool:
-
-| Tool | Destination | Format |
+| Agente | Instalar | Dónde quedan |
 |---|---|---|
-| Claude Code | `.claude/skills/<name>/SKILL.md` | Full file (frontmatter + body) |
-| Cursor | `.cursor/rules/<name>/SKILL.md` | Full file (frontmatter + body) |
-| Zed | `.zed/prompts/<name>.md` | Body only (no frontmatter) |
-| Gemini CLI | `.gemini/prompts/<name>.md` | Body only (no frontmatter) |
+| Claude Code | `/plugin marketplace add <owner>/<repo>` y luego `/plugin install core@core-skills` (también `go@core-skills`, `ops@core-skills`). Desde la terminal: `claude plugin marketplace add <owner>/<repo>` y `claude plugin install core@core-skills`. | Caché de plugins de Claude Code; skills como `core:verify`. |
+| Codex | `codex plugin marketplace add <owner>/<repo>` y luego `codex plugin add core@core-skills` (también `go@core-skills`, `ops@core-skills`). | Caché de plugins de `CODEX_HOME` (por defecto `~/.codex`); skills como `core:verify`. |
+| Antigravity | `npx skills add <owner>/<repo> -a antigravity` (agrega `-g` para nivel de usuario y `-s <skill>` para elegir skills). | Proyecto: `.agents/skills/`. Usuario (`-g`): `~/.gemini/config/skills/`. |
+| OpenCode | `npx skills add <owner>/<repo> -a opencode` (mismas opciones). | Proyecto: `.agents/skills/`. Usuario (`-g`): `~/.config/opencode/skills/`. |
 
-Generated files include a `<!-- Generated by core-skills -->` header and should not be edited directly.
+Instala solo los plugins o skills que necesites. `npx skills` envía telemetría anónima de instalación; para un repo privado, antepón `DISABLE_TELEMETRY=1` al comando.
 
-## Available skills
+Para traer cambios nuevos: `/plugin marketplace update core-skills` (Claude Code), `codex plugin marketplace upgrade core-skills` (Codex) o `npx skills update` (Antigravity y OpenCode).
 
-| Skill | Description |
-|---|---|
-| `go-gen-tests` | Generate table-driven Go tests with mockery mocks and testify. Supports standard and Hexagonal Architecture projects. |
+Solo las skills son portables. Los subagentes tienen un formato distinto en cada agente, por eso este repo no trae ninguno, y Antigravity no acepta plugins en formato de Claude Code (`agy plugin validate` los rechaza).
 
-## Adding a new skill
+## Desarrollo local
 
-1. Create `skills/<your-skill-name>/SKILL.md`:
+Agrega el marketplace desde la ruta local de tu clon; Claude Code carga los plugins en el lugar, sin copiar:
 
-```markdown
----
-name: your-skill-name
-description: One-line description. Use when the user wants to...
----
-
-# Your Skill Title
-
-[Prompt instructions here. Use $ARGUMENTS for user-supplied arguments in Claude Code.]
+```text
+/plugin marketplace add ./ruta/a/core-skills
+/plugin install core@core-skills
 ```
 
-2. Run `core-skills list` to verify it appears.
-3. Run `core-skills your-skill-name` to install it.
+Tras editar una skill, recarga sin reiniciar la sesión con `/reload-plugins`. En Codex, `codex plugin marketplace add ./ruta/a/core-skills` funciona igual, pero copia cada plugin a su caché al instalarlo.
 
-No other files need to change.
+Los plugins no fijan `version` en `plugin.json`: cada commit es una versión nueva (por eso `claude plugin validate` emite un warning por plugin).
 
-## Gitignore for destination projects
+## Escribir una skill portable
 
-Generated files are ephemeral — add them to `.gitignore` in each project:
+1. Elige el plugin (`core`, `go` u `ops`) y crea `plugins/<plugin>/skills/<name>/SKILL.md`:
 
-```gitignore
-.claude/skills/
-.cursor/rules/
-.zed/prompts/
-.gemini/prompts/
+   ```markdown
+   ---
+   name: <name>
+   description: <en español: qué hace y cuándo usarla>
+   ---
+
+   # Título
+
+   Instrucciones en español.
+   ```
+
+2. Frontmatter: `---` en la línea 1 y solo `name` y `description`. `name` en inglés kebab-case e igual a la carpeta; `description` en español, de máximo 1024 caracteres. Nada de campos propios de un agente (`allowed-tools`, `argument-hint`, `context`, `model`).
+3. Cuerpo en español, menos de 500 líneas y menos de 24.000 bytes (Antigravity trunca el cuerpo ahí). Identificadores, comandos y bloques de código en inglés; un solo idioma por archivo.
+4. Sin sustituciones propias de un agente (`$ARGUMENTS` ni variables `${CLAUDE_…}`) y sin nombres de herramientas de un agente: describe la acción ("lee el archivo", "ejecuta el comando", "usa la herramienta de Jira del conector de Atlassian").
+5. El material extra va en archivos junto al `SKILL.md` (`scripts/`, `references/`) y se cita con rutas relativas a la carpeta de la skill (por ejemplo `[referencia](references/tema.md)` o `bash <skill_dir>/scripts/check.sh`).
+6. Las restricciones de herramientas o de escritura van como instrucciones en el cuerpo ("solo lectura: nunca envíes ni modifiques correos").
+7. Valida antes de abrir el PR.
+
+## Validación
+
+```bash
+bash scripts/validate.sh         # JSON, manifests y reglas de portabilidad de cada SKILL.md (bash + python3)
+bash scripts/check-agents.sh     # local: las skills cargan en los agentes instalados
 ```
 
-Document which skills are needed in the project `Makefile` or `README`:
+`scripts/check-agents.sh` omite cada agente que no esté instalado y sale con `1` si alguno falla:
 
-```makefile
-setup:
-    core-skills init -s go-gen-tests,go-gen-mocks -t all -d .
-```
+- Claude Code: `claude plugin validate .` y `claude plugin validate plugins/<plugin>`, que debe listar cada skill.
+- Codex: instala los tres plugins en un `CODEX_HOME` temporal (no toca tu configuración) y comprueba que `codex debug prompt-input` incluya cada skill como `<plugin>:<skill>`.
+- Antigravity y OpenCode: `npx skills add <ruta> --list` debe listar cada skill (sin instalar nada y con la telemetría desactivada).
 
-## Known limitations
-
-- **`$ARGUMENTS`** is Claude Code-only. In Cursor/Zed/Gemini it appears as a literal placeholder the AI interprets from context.
-- **Cursor** discovers skills from open files (contextual), not via slash command.
-- **Gemini CLI** has basic prompt support — file is generated but the integration is minimal.
-- **No version pinning** — `core-skills` always installs from the current repo state. Use `git submodule` with a tag for pinning.
+CI corre solo `scripts/validate.sh`, en cada pull request y en cada push a `main` (`.github/workflows/validate.yaml`).
