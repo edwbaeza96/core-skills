@@ -43,14 +43,41 @@ El repo es privado: cada herramienta lo clona con las credenciales de git de la 
 |---|---|---|
 | Claude Code | `/plugin marketplace add <owner>/<repo>` y luego `/plugin install core@core-skills` (también `go@core-skills`, `ops@core-skills`). Desde la terminal: `claude plugin marketplace add <owner>/<repo>` y `claude plugin install core@core-skills`. | Caché de plugins de Claude Code; skills como `core:verify`. |
 | Codex | `codex plugin marketplace add <owner>/<repo>` y luego `codex plugin add core@core-skills` (también `go@core-skills`, `ops@core-skills`). | Caché de plugins de `CODEX_HOME` (por defecto `~/.codex`); skills como `core:verify`. |
-| Antigravity | `npx skills add <owner>/<repo> -a antigravity` (agrega `-g` para nivel de usuario y `-s <skill>` para elegir skills). | Proyecto: `.agents/skills/`. Usuario (`-g`): `~/.gemini/config/skills/`. |
-| OpenCode | `npx skills add <owner>/<repo> -a opencode` (mismas opciones). | Proyecto: `.agents/skills/`. Usuario (`-g`): `~/.config/opencode/skills/`. |
+| Antigravity | `npx skills add <owner>/<repo> -a antigravity` (agrega `-g` para nivel de usuario y `-s <skill>` para elegir skills). | Proyecto: `.agents/skills/`. Usuario (`-g`): copia en `~/.agents/skills/` y symlink en `~/.gemini/config/skills/`. |
+| OpenCode | `npx skills add <owner>/<repo> -a opencode` (mismas opciones). | Proyecto: `.agents/skills/`. Usuario (`-g`): `~/.agents/skills/` (el instalador no crea `~/.config/opencode/skills/`). |
 
 Instala solo los plugins o skills que necesites. `npx skills` envía telemetría anónima de instalación; para un repo privado, antepón `DISABLE_TELEMETRY=1` al comando.
 
-Para traer cambios nuevos: `/plugin marketplace update core-skills` (Claude Code), `codex plugin marketplace upgrade core-skills` (Codex) o `npx skills update` (Antigravity y OpenCode).
+Para traer cambios nuevos: `/plugin marketplace update core-skills` (Claude Code), `codex plugin marketplace upgrade core-skills` (Codex) o `npx skills update` (Antigravity y OpenCode; agrega `-g` si instalaste a nivel de usuario).
 
 Solo las skills son portables. Los subagentes tienen un formato distinto en cada agente, por eso este repo no trae ninguno, y Antigravity no acepta plugins en formato de Claude Code (`agy plugin validate` los rechaza).
+
+## Instalación a nivel de usuario con varios agentes
+
+`npx skills add -g` copia cada skill a `~/.agents/skills/`, y Codex también lee esa carpeta. Si en la misma máquina instalas los plugins de Codex y además las skills globales con `npx skills`, Codex lista cada skill dos veces: `core:verify` (del plugin) y `verify` (de `~/.agents/skills/`). Elige un solo camino para Codex. Si usas Antigravity u OpenCode a nivel de usuario, instala Codex también con `npx skills` y no agregues sus plugins:
+
+```bash
+claude plugin marketplace add <owner>/<repo>
+claude plugin install core@core-skills --scope user   # también go@core-skills y ops@core-skills
+DISABLE_TELEMETRY=1 npx -y skills@1.10.1 add <owner>/<repo> --global --yes \
+  --agent codex antigravity opencode \
+  --skill verify tdd-fix agents-md
+```
+
+- En Claude Code las skills quedan con prefijo (`core:verify`); en Codex, sin prefijo (`verify`).
+- Los tres comandos se pueden repetir sin efecto: `marketplace add` responde "already on disk", `plugin install` responde "already installed" y `npx skills add` deja los mismos archivos y symlinks. Comprobado con Claude Code 2.1.340, `skills` 1.10.1 y Codex 0.172.0.
+- `--skill` instala solo las skills que nombres. Para dejar una fuera, lista las demás. `npx skills update -g` actualiza las instaladas; no agregues `--discover` si excluiste alguna, porque según su ayuda instala las skills del repo que todavía no tienes.
+- Para quitar una skill global: `npx skills remove -g -y <skill>`, sin `--agent`. Borra la copia, el symlink de Antigravity y la entrada de `~/.agents/.skill-lock.json`.
+- Declarar el marketplace y los plugins en `~/.claude/settings.json` (`extraKnownMarketplaces` y `enabledPlugins`) no los instala desde la terminal: `claude plugin install` falla hasta que corres `claude plugin marketplace add`.
+- Fija la versión de `skills` (`skills@<versión>`) cuando el comando corra desde un script; sin versión, `npx` ejecuta la última publicada.
+- `DISABLE_TELEMETRY=1` apaga la telemetría y también la consulta de auditoría, que para un repo público envía el nombre del repo y de las skills a skills.sh.
+- No se ha comprobado que OpenCode cargue las skills de `~/.agents/skills/`: el instalador lo reporta como destino, pero `opencode` 2.4.2 no trae un comando para listarlas.
+
+### Reproducirlo desde tus dotfiles
+
+- Versiona la lista de plugins y skills y un script que corra los comandos de arriba. No versiones `~/.agents/skills/`, `~/.agents/.skill-lock.json` ni `~/.gemini/config/skills/`: los escribe el instalador y cambian en cada instalación.
+- No versiones `~/.claude/settings.json` completo: Claude Code lo reescribe (modelo, tema, permisos, plugins habilitados). Fija solo las llaves `extraKnownMarketplaces` y `enabledPlugins`.
+- Con chezmoi: la lista en `.chezmoidata/`, el script como `run_onchange_after_*.sh.tmpl` (vuelve a correr cuando cambia la lista, no cuando este repo recibe commits) y `settings.json` como script `modify_` que edita esas dos llaves con `jq`.
 
 ## Desarrollo local
 
