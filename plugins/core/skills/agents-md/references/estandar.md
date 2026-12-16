@@ -42,9 +42,8 @@ Contenido de cada sección:
 - **Trampas conocidas**: lo aprendido en incidentes y sorpresas del repo. Cada
   una verificable en código, o marcada `(observado en incidente AAAA-MM-DD)`.
   Si no hay ninguna verificada, escribe `Ninguna documentada.`.
-- **Ramas y despliegue**: rama base de PR, ramas protegidas, cómo se despliega
-  (workflow/cloudbuild real), y qué comandos NO debe ejecutar un agente
-  (deploys, cambios de tráfico, migraciones).
+- **Ramas y despliegue**: rama base de PR, ramas protegidas y cómo se despliega
+  (workflow/cloudbuild real).
 - **Lectura bajo demanda**: tabla `Si vas a tocar… | Lee antes…` que enruta a
   `PROJECT.md §x`, `docs/domain/<tema>.md`, specs o skills locales. Nunca
   "lee siempre PROJECT.md completo".
