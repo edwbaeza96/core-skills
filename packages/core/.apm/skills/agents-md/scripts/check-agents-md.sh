@@ -15,7 +15,6 @@ expected=(
   "## Mapa"
   "## Invariantes"
   "## Trampas conocidas"
-  "## Ramas y despliegue"
   "## Lectura bajo demanda"
 )
 actual=()
@@ -29,7 +28,7 @@ for i in "${!expected[@]}"; do
 done
 
 lines=$(wc -l < "$agents" | tr -d ' ')
-[[ "$lines" -le 150 ]] || err "AGENTS.md has $lines lines (max 150)"
+[[ "$lines" -le 500 ]] || err "AGENTS.md has $lines lines (max 500)"
 
 head -1 "$agents" | grep -q '^# ' || err "AGENTS.md line 1 must be a level-1 title"
 
@@ -44,8 +43,6 @@ for f in CLAUDE.md GEMINI.md; do
 done
 
 if [[ -f "$dir/PROJECT.md" ]]; then
-  plines=$(wc -l < "$dir/PROJECT.md" | tr -d ' ')
-  [[ "$plines" -le 400 ]] || err "PROJECT.md has $plines lines (max 400; split into docs/domain/)"
   grep -q '@PROJECT.md' "$agents" && err "AGENTS.md must not @import PROJECT.md"
 fi
 

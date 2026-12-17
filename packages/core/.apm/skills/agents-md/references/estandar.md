@@ -1,6 +1,6 @@
-# Estándar de AGENTS.md (v2, 2026-12-02)
+# Estándar de AGENTS.md (v3, 2026-12-17)
 
-Referencia de la skill `agents-md`: secciones 1–7 del estándar de harness de IA, copiadas sin cambios (idioma, estructura de `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, conservación de contenido, `PROJECT.md`, skills locales portables y comando único de verificación). La parte automatizable la valida `scripts/check-agents-md.sh` (ruta relativa a la carpeta de la skill).
+Referencia de la skill `agents-md`: secciones 1–8 del estándar de harness de IA (idioma, estructura de `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, conservación de contenido, `PROJECT.md`, skills locales portables, comando único de verificación y CI). La parte automatizable la valida `scripts/check-agents-md.sh` (ruta relativa a la carpeta de la skill).
 
 ## 1. Idioma
 
@@ -15,7 +15,7 @@ Referencia de la skill `agents-md`: secciones 1–7 del estándar de harness de 
 
 ## 2. AGENTS.md
 
-Máximo 150 líneas. Línea 1: `# <nombre-del-repo>`. Exactamente estos siete
+Máximo 500 líneas. Línea 1: `# <nombre-del-repo>`. Exactamente estos seis
 encabezados de nivel 2, en este orden (el validador los compara literal):
 
 ```
@@ -24,7 +24,6 @@ encabezados de nivel 2, en este orden (el validador los compara literal):
 ## Mapa
 ## Invariantes
 ## Trampas conocidas
-## Ramas y despliegue
 ## Lectura bajo demanda
 ```
 
@@ -41,16 +40,18 @@ Contenido de cada sección:
   verifica. Nada de estilo general ni filosofía.
 - **Trampas conocidas**: lo aprendido en incidentes y sorpresas del repo. Cada
   una verificable en código, o marcada `(observado en incidente AAAA-MM-DD)`.
-  Si no hay ninguna verificada, escribe `Ninguna documentada.`.
-- **Ramas y despliegue**: rama base de PR, ramas protegidas y cómo se despliega
-  (workflow/cloudbuild real).
+  Si no hay ninguna verificada, escribe `Ninguna documentada.`. Las sorpresas
+  de despliegue (tráfico fijado a una revisión, triggers sin versionar,
+  variables que el trigger debe definir) van aquí.
 - **Lectura bajo demanda**: tabla `Si vas a tocar… | Lee antes…` que enruta a
-  `PROJECT.md §x`, `docs/domain/<tema>.md`, specs o skills locales. Nunca
+  `PROJECT.md §x`, specs o skills locales. Nunca
   "lee siempre PROJECT.md completo".
 
 Prohibido en AGENTS.md: personajes/roles, "ideología", reglas duplicadas de
 PROJECT.md, plantillas de código largas (van a skills), env vars y quick start
-(van al README).
+(van al README), ramas y mecánica de despliegue (las dicen los workflows y
+`build/`), y listas de lo que un agente puede o no ejecutar (lo deciden los
+permisos del harness).
 
 ## 3. CLAUDE.md y GEMINI.md
 
@@ -69,7 +70,7 @@ original termina en exactamente uno de estos destinos:
 | Tipo de contenido | Destino |
 |---|---|
 | Aplica a todo cambio y rompe algo si se ignora | `AGENTS.md` § Invariantes |
-| Lógica de negocio y su porqué | `PROJECT.md` (o `docs/domain/<tema>.md`) |
+| Lógica de negocio y su porqué | `PROJECT.md` |
 | Procedimiento paso a paso o plantilla de código | `.agents/skills/<slug>/SKILL.md` |
 | Comportamiento verificable ya especificado | spec existente (`openspec/`, `specs/`) |
 | Env vars, quick start, capas, cómo correr | `README.md` |
@@ -80,10 +81,8 @@ elimina (última fila), lista cada sección eliminada para revisión.
 
 ## 5. PROJECT.md
 
-- Solo lógica de negocio, en español. Máximo 400 líneas.
-- Si supera 400 líneas: divide en `docs/domain/<tema>.md` (un tema por
-  archivo, kebab-case) y deja `PROJECT.md` como índice (tema → archivo → una
-  línea de qué responde).
+- Solo lógica de negocio, en español. Sin tope de tamaño: se lee bajo demanda
+  (nunca con `@PROJECT.md` desde `AGENTS.md`), así que no cuesta contexto fijo.
 - Antes de mover o renumerar secciones, busca referencias en TODO el repo
   (`grep -rn 'PROJECT.md' .` incluyendo comentarios de código, tests y docs) y
   actualízalas al nuevo destino. Una referencia rota es un defecto.
@@ -126,21 +125,63 @@ decide si la invoca; las reglas que deben cumplirse siempre van en AGENTS.md.
 
 ## 7. Comando único de verificación
 
-Debe correr lo mismo que el gate de CI, sin recursos remotos.
+`make verify` (`pnpm verify` en TypeScript) es el gate completo: el mismo
+comando que corre CI, sin recursos remotos compartidos y con resultado
+determinista (mismo commit y misma base → mismo resultado).
 
-- **Go** — target `verify` en `Makefile` (créalo si no hay Makefile):
-  ```make
-  .PHONY: verify
-  verify: ## Build, vet y tests: el mismo gate que corre CI
-  	go build ./...
-  	go vet ./...
-  	go test ./... -coverprofile=coverage.out
-  ```
-  Ejecútalo. Si `go vet` falla por código preexistente, quita esa línea y
-  repórtalo (no arregles el código). Asegura `coverage.out` en `.gitignore`.
-- **Java** — `verify: ` → `./mvnw -B verify`.
-- **Python** — `verify` reutiliza los targets de test existentes; no inventes
-  linters que el repo no tenga configurados.
-- **TypeScript** — usa el script `verify` de `package.json` (no agregues
-  Makefile); si no existe, créalo encadenando los scripts existentes de
-  typecheck, lint, test y build.
+- Versiones de herramientas fijadas en el `Makefile`. En Go, con
+  `go run <módulo>@<versión>`: no toca `go.mod` ni el grafo de dependencias
+  del servicio.
+- Nada que dependa de una base externa que cambia sola (govulncheck,
+  cargo-audit, npm audit): va en el target `vuln`, fuera de `verify`, y corre
+  semanal en `.github/workflows/vuln.yaml`.
+- Tests sin caché (`-count=1` en Go) y sin orden aleatorio.
+- `BASE_REF` (default `origin/HEAD`) acota lo que depende del diff: el lint
+  reporta solo issues nuevos desde `BASE_REF` y gitleaks revisa solo
+  `BASE_REF..HEAD`. CI pasa la base del PR, o el head anterior en un push.
+- Si un paso falla por código preexistente y el arreglo no es mecánico, se
+  quita del gate con un comentario en el `Makefile` que diga por qué, y se
+  reporta. Nunca se debilita un test.
+
+Pasos por lenguaje (plantillas en `references/ci/`, rutas relativas a la
+carpeta de la skill):
+
+- **Go** (`references/ci/go.Makefile`): gofmt del toolchain de `go.mod`
+  (`$(go env GOROOT)/bin/gofmt`, no el del PATH), `go mod tidy -diff`,
+  `go build`, `go vet`, golangci-lint v2 con `--new-from-merge-base`,
+  `go test -race -count=1`, y `harness`. Si el repo tiene un `.golangci.yml`
+  de v1, se migra con `golangci-lint migrate`. Asegura `coverage.out` en
+  `.gitignore`.
+- **Rust**: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D
+  warnings`, `cargo build --locked`, `cargo test --locked`, y `harness`.
+- **Java**: `./mvnw -B verify` y `harness`.
+- **Python**: ruff con versión fija y solo las reglas de error
+  (`E9,F63,F7,F82`), los targets de test existentes, y `harness`.
+- **TypeScript**: el script `verify` de `package.json` (typecheck, lint, test,
+  build) con `pnpm install --frozen-lockfile`, y los chequeos de `harness`
+  como scripts.
+
+Target `harness` (todos los lenguajes):
+
+- `bash scripts/check-agents-md.sh .`: copia de `scripts/check-agents-md.sh`
+  de esta skill, versionada en el repo (CI no la descarga de otro repo).
+- actionlint sobre `.github/workflows/`.
+- gitleaks sobre `BASE_REF..HEAD`.
+
+## 8. CI
+
+- `.github/workflows/ci.yaml` (plantilla Go: `references/ci/go-ci.yaml`): un
+  job `verify` que solo ejecuta el comando de verificación. Se dispara en todo
+  `pull_request` y en `push` a las ramas base y de producción.
+- `runs-on: ubuntu-24.04`, `permissions: contents: read`, `timeout-minutes`,
+  `concurrency` por ref, actions fijadas por SHA con la versión en un
+  comentario, `fetch-depth: 0` y `persist-credentials: false` en el checkout,
+  toolchain desde el archivo del repo (`go-version-file: go.mod`,
+  `rust-toolchain.toml`, lockfile).
+- `.github/workflows/vuln.yaml` (plantilla Go: `references/ci/go-vuln.yaml`):
+  semanal y `workflow_dispatch`; ejecuta `make vuln`. No bloquea PRs.
+- Sonar queda desactivado: su workflow se renombra a `<nombre>.yaml.bk` (si
+  vive como job dentro de otro workflow, se quita el job). Los workflows
+  temporales que solo corrían build y tests (`tests.yaml`, `pr-tests.yaml`) se
+  borran: `ci.yaml` los reemplaza.
+- Los workflows de release y deploy no se tocan.
