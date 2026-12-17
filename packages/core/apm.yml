@@ -1,0 +1,6 @@
+name: core
+version: 1.0.0
+description: "Skills transversales a cualquier repo: comando único de verificación, corrección de bugs con TDD y estándar de AGENTS.md."
+author: core-skills maintainers
+license: UNLICENSED
+includes: auto

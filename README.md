@@ -1,18 +1,18 @@
 # core-skills
 
-Marketplace privado de skills compartidas, portables entre Claude Code, Codex, Antigravity (`agy`) y OpenCode. Las skills están agrupadas en tres plugins; Claude Code y Codex instalan cada plugin por separado (las skills quedan con el prefijo del plugin, por ejemplo `core:verify`), y Antigravity y OpenCode instalan las skills sueltas con `npx skills`.
+Monorepo y marketplace privado en formato nativo de [APM (Agent Package Manager)](https://microsoft.github.io/apm), con skills portables entre Claude Code, Codex, Antigravity (`agy`) y OpenCode.
 
-El CLI bash anterior fue retirado.
+Las skills viven agrupadas en tres paquetes APM (`packages/core`, `packages/go`, `packages/ops`), cada uno con su `apm.yml` y sus skills bajo `.apm/skills/<name>/SKILL.md`. El `apm.yml` raíz declara el bloque `marketplace:` para generar los catálogos con `apm pack`.
 
-## Plugins
+## Paquetes
 
-### `core`: transversal a cualquier repo
+### `packages/core`: transversal a cualquier repo
 
 - `verify`: ejecuta el comando único de verificación del repo (`AGENTS.md` § "Comandos", o `make verify` / `pnpm verify` / `./mvnw -B verify`) y reporta la cola real del output.
 - `tdd-fix`: corrige un bug con un test de regresión que falla primero, fix mínimo y verificación.
 - `agents-md`: crea o audita el `AGENTS.md` de un repo contra el estándar v2, incluidas las skills locales en `.agents/skills/` con symlink en `.claude/skills/` (incluye `scripts/check-agents-md.sh`).
 
-### `go`: servicios Go
+### `packages/go`: servicios Go
 
 - `go-gen-tests`: genera tests table-driven con mocks de mockery y testify; modo hexagonal en `references/hexagonal.md`.
 
@@ -27,74 +27,70 @@ Estas skills solo aplican a repos con el layout hexagonal de template-ddh-go. En
 - `auth0`: autenticación Auth0 (JWKS) y permisos en rutas HTTP.
 - `hex-audit`: auditoría de la arquitectura (`check.sh` + checklist manual).
 
-### `ops`: operación con Jira y correo
+### `packages/ops`: operación con Jira y correo
 
 - `jira-ticket-creator`: crea un batch validado de issues de Jira desde lenguaje natural; muestra un preview y crea solo tras tu confirmación.
 - `follow-ups`: triage de solo lectura de correos pendientes y su estado real en Jira.
 - `change-ticket`: asegura que cada cambio de código tenga su ticket de Jira antes de la rama, el commit o el PR; elige el proyecto según el repo con `routing.md`, muestra un preview y crea solo tras tu confirmación.
 
-Requieren que el agente tenga conectados y autenticados los conectores (servidores MCP) de Atlassian y, para `follow-ups`, de Gmail.
+Requieren que el agente tenga conectados y autenticados los servidores MCP de Atlassian y, para `follow-ups`, de Gmail.
 
-## Instalación por agente
+## Instalación con APM
 
-El repo es privado: cada herramienta lo clona con las credenciales de git de la máquina (SSH o el helper de credenciales de HTTPS). `<owner>/<repo>` es el repo de GitHub de este marketplace.
+Requiere [APM](https://microsoft.github.io/apm/getting-started/installation/) (`brew install apm`). El repo es privado: APM usa tus credenciales de git (HTTPS vía `gh auth` o SSH con `APM_GIT_PROTOCOL=ssh` / `apm config set prefer-ssh true`).
 
-| Agente | Instalar | Dónde quedan |
-|---|---|---|
-| Claude Code | `/plugin marketplace add <owner>/<repo>` y luego `/plugin install core@core-skills` (también `go@core-skills`, `ops@core-skills`). Desde la terminal: `claude plugin marketplace add <owner>/<repo>` y `claude plugin install core@core-skills`. | Caché de plugins de Claude Code; skills como `core:verify`. |
-| Codex | `codex plugin marketplace add <owner>/<repo>` y luego `codex plugin add core@core-skills` (también `go@core-skills`, `ops@core-skills`). | Caché de plugins de `CODEX_HOME` (por defecto `~/.codex`); skills como `core:verify`. |
-| Antigravity | `npx skills add <owner>/<repo> -a antigravity` (agrega `-g` para nivel de usuario y `-s <skill>` para elegir skills). | Proyecto: `.agents/skills/`. Usuario (`-g`): copia en `~/.agents/skills/` y symlink en `~/.gemini/config/skills/`. |
-| OpenCode | `npx skills add <owner>/<repo> -a opencode` (mismas opciones). | Proyecto: `.agents/skills/`. Usuario (`-g`): `~/.agents/skills/` (el instalador no crea `~/.config/opencode/skills/`). |
+### Nivel de usuario (`~/.apm/apm.yml`)
 
-Instala solo los plugins o skills que necesites. `npx skills` envía telemetría anónima de instalación; para un repo privado, antepón `DISABLE_TELEMETRY=1` al comando.
+Declara los harnesses y paquetes en `~/.apm/apm.yml`:
 
-Para traer cambios nuevos: `/plugin marketplace update core-skills` (Claude Code), `codex plugin marketplace upgrade core-skills` (Codex) o `npx skills update` (Antigravity y OpenCode; agrega `-g` si instalaste a nivel de usuario).
+```yaml
+name: user-skills
+version: 1.0.0
+targets:
+  - claude
+  - codex
+  - opencode
+  - antigravity
+dependencies:
+  apm:
+    - git: edwbaeza96/core-skills
+      path: packages/core
+      ref: main # o "^1.0.0" cuando existan tags de release
+    - git: edwbaeza96/core-skills
+      path: packages/go
+      ref: main
+    - git: edwbaeza96/core-skills
+      path: packages/ops
+      ref: main
+      skills:
+        - change-ticket
+        - follow-ups
+```
 
-Solo las skills son portables. Los subagentes tienen un formato distinto en cada agente, por eso este repo no trae ninguno, y Antigravity no acepta plugins en formato de Claude Code (`agy plugin validate` los rechaza).
+Ejecuta `apm install -g`. APM genera `~/.apm/apm.lock.yaml` (commit SHA + SHA-256 por archivo) y despliega las skills en:
 
-## Instalación a nivel de usuario con varios agentes
+| Harness | Ruta desplegada (`-g`) |
+|---|---|
+| Claude Code | `~/.claude/skills/<skill>/` |
+| Codex / OpenCode | `~/.agents/skills/<skill>/` |
+| Antigravity (`agy`) | `~/.gemini/config/skills/<skill>/` |
 
-`npx skills add -g` copia cada skill a `~/.agents/skills/`, y Codex también lee esa carpeta. Si en la misma máquina instalas los plugins de Codex y además las skills globales con `npx skills`, Codex lista cada skill dos veces: `core:verify` (del plugin) y `verify` (de `~/.agents/skills/`). Elige un solo camino para Codex. Si usas Antigravity u OpenCode a nivel de usuario, instala Codex también con `npx skills` y no agregues sus plugins:
+Para actualizar a commits o versiones nuevas: `apm update -g`. Para verificar integridad y drift: `(cd ~/.apm && apm audit)`.
+
+### Por proyecto o vía marketplace
+
+En un proyecto, añade el paquete en su `apm.yml` o registra el marketplace:
 
 ```bash
-claude plugin marketplace add <owner>/<repo>
-claude plugin install core@core-skills --scope user   # también go@core-skills y ops@core-skills
-DISABLE_TELEMETRY=1 npx -y skills@1.10.1 add <owner>/<repo> --global --yes \
-  --agent codex antigravity opencode \
-  --skill verify tdd-fix agents-md
+apm marketplace add edwbaeza96/core-skills --name core-skills
+apm install core@core-skills
 ```
 
-- En Claude Code las skills quedan con prefijo (`core:verify`); en Codex, sin prefijo (`verify`).
-- Los tres comandos se pueden repetir sin efecto: `marketplace add` responde "already on disk", `plugin install` responde "already installed" y `npx skills add` deja los mismos archivos y symlinks. Comprobado con Claude Code 2.1.340, `skills` 1.10.1 y Codex 0.172.0.
-- `--skill` instala solo las skills que nombres. Para dejar una fuera, lista las demás. `npx skills update -g` actualiza las instaladas; no agregues `--discover` si excluiste alguna, porque según su ayuda instala las skills del repo que todavía no tienes.
-- Para quitar una skill global: `npx skills remove -g -y <skill>`, sin `--agent`. Borra la copia, el symlink de Antigravity y la entrada de `~/.agents/.skill-lock.json`.
-- Declarar el marketplace y los plugins en `~/.claude/settings.json` (`extraKnownMarketplaces` y `enabledPlugins`) no los instala desde la terminal: `claude plugin install` falla hasta que corres `claude plugin marketplace add`.
-- Fija la versión de `skills` (`skills@<versión>`) cuando el comando corra desde un script; sin versión, `npx` ejecuta la última publicada.
-- `DISABLE_TELEMETRY=1` apaga la telemetría y también la consulta de auditoría, que para un repo público envía el nombre del repo y de las skills a skills.sh.
-- No se ha comprobado que OpenCode cargue las skills de `~/.agents/skills/`: el instalador lo reporta como destino, pero `opencode` 2.4.2 no trae un comando para listarlas.
-
-### Reproducirlo desde tus dotfiles
-
-- Versiona la lista de plugins y skills y un script que corra los comandos de arriba. No versiones `~/.agents/skills/`, `~/.agents/.skill-lock.json` ni `~/.gemini/config/skills/`: los escribe el instalador y cambian en cada instalación.
-- No versiones `~/.claude/settings.json` completo: Claude Code lo reescribe (modelo, tema, permisos, plugins habilitados). Fija solo las llaves `extraKnownMarketplaces` y `enabledPlugins`.
-- Con chezmoi: la lista en `.chezmoidata/`, el script como `run_onchange_after_*.sh.tmpl` (vuelve a correr cuando cambia la lista, no cuando este repo recibe commits) y `settings.json` como script `modify_` que edita esas dos llaves con `jq`.
-
-## Desarrollo local
-
-Agrega el marketplace desde la ruta local de tu clon; Claude Code carga los plugins en el lugar, sin copiar:
-
-```text
-/plugin marketplace add ./ruta/a/core-skills
-/plugin install core@core-skills
-```
-
-Tras editar una skill, recarga sin reiniciar la sesión con `/reload-plugins`. En Codex, `codex plugin marketplace add ./ruta/a/core-skills` funciona igual, pero copia cada plugin a su caché al instalarlo.
-
-Los plugins no fijan `version` en `plugin.json`: cada commit es una versión nueva (por eso `claude plugin validate` emite un warning por plugin).
+Nota: las dependencias de marketplace (`{ name: ops, marketplace: core-skills }`) no admiten filtro `skills:`; usa la forma `git:` + `path:` + `skills:` cuando necesites un subconjunto.
 
 ## Escribir una skill portable
 
-1. Elige el plugin (`core`, `go` u `ops`) y crea `plugins/<plugin>/skills/<name>/SKILL.md`:
+1. Elige el paquete (`core`, `go` u `ops`) y crea `packages/<paquete>/.apm/skills/<name>/SKILL.md`:
 
    ```markdown
    ---
@@ -114,17 +110,20 @@ Los plugins no fijan `version` en `plugin.json`: cada commit es una versión nue
 6. Las restricciones de herramientas o de escritura van como instrucciones en el cuerpo ("solo lectura: nunca envíes ni modifiques correos").
 7. Valida antes de abrir el PR.
 
+## Releases
+
+El monorepo usa versionado `lockstep` (`apm.yml` raíz y cada `packages/*/apm.yml` comparten la misma versión semver):
+
+1. Sube `version:` en `apm.yml` y `packages/{core,go,ops}/apm.yml`.
+2. Regenera los catálogos con `apm pack`.
+3. Verifica con `apm pack --check-versions --check-clean` y `bash scripts/validate.sh`.
+4. Haz commit y etiqueta `git tag -a vX.Y.Z -m "vX.Y.Z" && git push --follow-tags`.
+
 ## Validación
 
 ```bash
-bash scripts/validate.sh         # JSON, manifests y reglas de portabilidad de cada SKILL.md (bash + python3)
-bash scripts/check-agents.sh     # local: las skills cargan en los agentes instalados
+bash scripts/validate.sh         # JSON, manifests APM, catálogos y reglas de portabilidad (bash + python3)
+bash scripts/check-agents.sh     # local: marketplace check, pack check, apm install -g aislado y apm audit
 ```
 
-`scripts/check-agents.sh` omite cada agente que no esté instalado y sale con `1` si alguno falla:
-
-- Claude Code: `claude plugin validate .` y `claude plugin validate plugins/<plugin>`, que debe listar cada skill.
-- Codex: instala los tres plugins en un `CODEX_HOME` temporal (no toca tu configuración) y comprueba que `codex debug prompt-input` incluya cada skill como `<plugin>:<skill>`.
-- Antigravity y OpenCode: `npx skills add <ruta> --list` debe listar cada skill (sin instalar nada y con la telemetría desactivada).
-
-CI corre solo `scripts/validate.sh`, en cada pull request y en cada push a `main` (`.github/workflows/validate.yaml`).
+CI corre `scripts/validate.sh`, `apm marketplace check` y `apm pack --check-versions --check-clean` en cada pull request y push a `main` (`.github/workflows/validate.yaml`).

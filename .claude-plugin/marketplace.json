@@ -1,24 +1,45 @@
 {
   "name": "core-skills",
-  "description": "Skills compartidas y portables entre agentes (Claude Code, Codex, Antigravity, OpenCode): verificación, TDD, estándar de AGENTS.md, Go hexagonal y operación con Jira y correo.",
   "owner": {
     "name": "core-skills maintainers"
   },
   "plugins": [
     {
       "name": "core",
-      "source": "./plugins/core",
-      "description": "Skills transversales a cualquier repo: comando único de verificación, corrección de bugs con TDD y estándar de AGENTS.md."
+      "description": "Skills transversales a cualquier repo: comando único de verificación, corrección de bugs con TDD y estándar de AGENTS.md.",
+      "version": "1.0.0",
+      "tags": [
+        "core",
+        "verification",
+        "tdd",
+        "agents-md"
+      ],
+      "category": "developer-tools",
+      "source": "./packages/core"
     },
     {
       "name": "go",
-      "source": "./plugins/go",
-      "description": "Skills para servicios Go: generación de tests table-driven y procedimientos del layout hexagonal de template-ddh-go."
+      "description": "Skills para servicios Go: generación de tests table-driven y procedimientos del layout hexagonal de template-ddh-go.",
+      "version": "1.0.0",
+      "tags": [
+        "go",
+        "hexagonal",
+        "testing"
+      ],
+      "category": "developer-tools",
+      "source": "./packages/go"
     },
     {
       "name": "ops",
-      "source": "./plugins/ops",
-      "description": "Skills de operación: creación validada de issues de Jira con preview y confirmación, ticket de Jira por cada cambio de código, y triage de solo lectura de correos pendientes contra el estado real en Jira."
+      "description": "Skills de operación: creación validada de issues de Jira con preview y confirmación, ticket de Jira por cada cambio de código, y triage de solo lectura de correos pendientes contra el estado real en Jira.",
+      "version": "1.0.0",
+      "tags": [
+        "jira",
+        "email",
+        "ops"
+      ],
+      "category": "productivity",
+      "source": "./packages/ops"
     }
   ]
 }

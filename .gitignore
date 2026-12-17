@@ -8,3 +8,5 @@
 .vscode/
 .gemini/
 .zed/
+apm_modules/
+.apm-local/

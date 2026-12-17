@@ -1,0 +1,6 @@
+name: go
+version: 1.0.0
+description: "Skills para servicios Go: generación de tests table-driven y procedimientos del layout hexagonal de template-ddh-go."
+author: core-skills maintainers
+license: UNLICENSED
+includes: auto
