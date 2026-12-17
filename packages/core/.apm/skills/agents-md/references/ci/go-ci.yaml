@@ -1,0 +1,45 @@
+# Deterministic PR gate: runs exactly `make verify` (see Makefile for the
+# pinned tool versions). Sonar is parked in sonarqube.yaml.bk.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: # the repo base branch and its production branch
+      - staging
+      - production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GOPRIVATE: github.com/99minutos
+      # PR: only what the PR adds; push: only what the push adds.
+      BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Access to the private modules
+        env:
+          GIT_MODULES_USER: ${{ secrets.GIT_MODULES_USER }}
+          GIT_MODULES_PWD: ${{ secrets.GIT_MODULES_PWD }}
+        run: git config --global url."https://${GIT_MODULES_USER}:${GIT_MODULES_PWD}@github.com/99minutos/".insteadOf "https://github.com/99minutos/"
+
+      - name: make verify
+        run: make verify
