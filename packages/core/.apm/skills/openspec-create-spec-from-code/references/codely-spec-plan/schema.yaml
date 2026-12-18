@@ -1,0 +1,46 @@
+name: codely-spec-plan
+version: 1
+description: Flujo adaptado de Codely - specs concisas → un solo plan.md que también es la lista de tareas
+artifacts:
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Specs concisas de comportamiento, una por capability
+    template: spec.md
+    instruction: |
+      Solo comportamiento observable: sin nombres de clases, librerías ni pasos de implementación.
+
+      - Reutiliza las rutas de capability que lista `openspec list --specs`. Nombra las nuevas por un comportamiento duradero (`order-cancellation`, no `add-cancel-button`).
+      - Un comportamiento por requisito. Más escenarios solo para casos de borde distintos.
+      - Cada escenario usa viñetas `- **WHEN**` y `- **THEN**` (y `- **AND**` si hace falta).
+      - MODIFIED copia el requisito existente completo, conservando cada escenario.
+      - Los encabezados estructurales y `SHALL`/`MUST` quedan en inglés; el resto va en el idioma que fije el `context:` de `openspec/config.yaml`.
+      - Los valores de los escenarios nunca son datos personales (teléfonos, correos, direcciones, nombres, IDs nacionales, IDs reales de clientes, partners o empleados, números de guía reales): usa valores sintéticos con la misma forma.
+    requires: []
+
+  - id: plan
+    generates: plan.md
+    description: Objetivo, decisiones y fases en rebanadas verticales con los contratos, tests y tareas para implementar las specs
+    template: plan.md
+    instruction: |
+      Planea cómo implementar las specs. Hazlo corto: se revisa junto con las specs.
+
+      - Decisiones: elecciones y supuestos que la solicitud no declara, una línea cada una, nombrando la alternativa descartada cuando no sea obvia. Termina con lo que queda fuera de alcance.
+      - Fases: una fase por cada parte del cambio que valga la pena por sí sola, aunque el resto nunca se construyera: un usuario puede completar un objetivo con ella. Las partes que solo valen juntas forman una fase. Cada fase es una rebanada vertical por todas las capas y repositorios que la parte necesita (contrato de API, UI, lógica y persistencia juntos) que compila, pasa la verificación sola y nunca deja el sistema en un estado de negocio incorrecto.
+      - Contratos: solo firmas públicas, en el lenguaje en que está escrita cada una, agrupadas por tipo (endpoints y payloads de API, dominio, application services, ports y repositorios, eventos de dominio, esquemas de base de datos, textos de UI). Sin dependencias de constructores. Omite los tipos sin cambios.
+      - Tests: la estrategia de tests de la fase, probando su comportamiento con la menor cantidad de tests posible. Un test de aceptación por objetivo de usuario a través de la API pública o la UI, y tests unitarios de application services para las reglas, con casos elegidos por particiones de equivalencia y valores límite. Entre repositorios, usa contract tests contra el contrato de la API en lugar de tests end-to-end. Nunca pruebes el mismo comportamiento dos veces en niveles distintos. Lista cada suite con los comportamientos que cubre, no cada caso de test.
+      - Tareas: cita el código existente del que copiar patrones en la tarea que lo necesite.
+      - Cada fase termina con la tarea de verificación de la plantilla.
+      - Solo las tareas de las fases son checkboxes: cada `- [ ]` de este archivo cuenta como tarea.
+      - Sin datos personales de clientes, partners o empleados: anonimiza cualquier valor de ejemplo.
+      - No uses el carácter `—`.
+    requires:
+      - specs
+
+apply:
+  requires: [plan]
+  tracks: plan.md
+  instruction: |
+    Implementa solo la primera fase con tareas sin marcar y marca cada tarea al terminarla.
+    Cuando la tarea de verificación de la fase pase, agrega o actualiza `last_implementation_at` (YYYY-MM-DDTHH:MM:SSZ) en el frontmatter y reescribe el Siguiente paso.
+    No hagas commit ni push. Por cada repositorio que la fase tocó, sugiere 3 opciones de mensaje de commit con el formato `type(TICKET): short description` (en inglés, imperativo; TICKET sale del nombre de la rama, por ejemplo `feat/INF-1234/slug` → `INF-1234`; sin ticket en la rama → `type: short description`). plan.md no se versiona: no lo cuentes como parte del commit. Sin trailers de coautoría ni atribución a un agente.
+    Después detente: la siguiente fase empieza solo cuando el usuario vuelva a ejecutar apply.

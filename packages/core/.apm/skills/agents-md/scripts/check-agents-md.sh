@@ -77,5 +77,12 @@ if git -C "$dir" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   done < <(git -C "$dir" ls-files -s -- .claude/skills)
 fi
 
+# Work plans (.agents/plans/, create-plan skill) are scratch for one task and
+# are never versioned: a tracked plan drifts from the code at once.
+if git -C "$dir" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+  plan=$(git -C "$dir" ls-files -- .agents/plans | head -1)
+  [[ -z "$plan" ]] || err "$plan: work plans are never versioned; untrack .agents/plans/ and add it to .gitignore"
+fi
+
 [[ "$fail" -eq 0 ]] && echo "OK: $dir complies with the AI harness gate"
 exit "$fail"
