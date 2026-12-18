@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run scripts/validate.sh
         run: bash scripts/validate.sh
+      - name: Rule tests of the agents-md gate script
+        run: bash scripts/test-check-agents-md.sh
       - name: Setup APM
         uses: microsoft/apm-action@v1
         with:

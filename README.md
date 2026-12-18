@@ -10,7 +10,7 @@ Las skills viven agrupadas en tres paquetes APM (`packages/core`, `packages/go`,
 
 - `verify`: ejecuta el comando único de verificación del repo (`AGENTS.md` § "Comandos", o `make verify` / `pnpm verify` / `./mvnw -B verify`) y reporta la cola real del output.
 - `tdd-fix`: corrige un bug con un test de regresión que falla primero, fix mínimo y verificación.
-- `agents-md`: crea o audita el `AGENTS.md` de un repo contra el estándar v2, incluidas las skills locales en `.agents/skills/` con symlink en `.claude/skills/` (incluye `scripts/check-agents-md.sh`).
+- `agents-md`: crea o audita el `AGENTS.md` de un repo contra el estándar v3.1, incluidas las skills locales en `.agents/skills/` con symlink en `.claude/skills/` (incluye `scripts/check-agents-md.sh`).
 
 ### `packages/go`: servicios Go
 
@@ -123,7 +123,8 @@ El monorepo usa versionado `lockstep` (`apm.yml` raíz y cada `packages/*/apm.ym
 
 ```bash
 bash scripts/validate.sh         # JSON, manifests APM, catálogos y reglas de portabilidad (bash + python3)
+bash scripts/test-check-agents-md.sh  # casos que deben fallar y pasar del script del gate de agents-md
 bash scripts/check-agents.sh     # local: marketplace check, pack check, apm install -g aislado y apm audit
 ```
 
-CI corre `scripts/validate.sh`, `apm marketplace check` y `apm pack --check-versions --check-clean` en cada pull request y push a `main` (`.github/workflows/validate.yaml`).
+CI corre `scripts/validate.sh`, `scripts/test-check-agents-md.sh`, `apm marketplace check` y `apm pack --check-versions --check-clean` en cada pull request y push a `main` (`.github/workflows/validate.yaml`).

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Validates a repo against the AI harness standard. Usage: check-agents-md.sh [repo_dir]
+# Gate check of the AI harness: only what makes an agent load the wrong
+# instructions or skip a skill without any error. The structure and length of
+# AGENTS.md are judgement calls: the agents-md skill audits them, not the gate.
+# Usage: check-agents-md.sh [repo_dir]
 # Exit 0 = compliant, 1 = violations (printed one per line).
 set -uo pipefail
 dir="${1:-.}"
@@ -9,71 +12,48 @@ err() { echo "FAIL: $*"; fail=1; }
 agents="$dir/AGENTS.md"
 [[ -f "$agents" ]] || { err "AGENTS.md missing"; exit 1; }
 
-expected=(
-  "## Propósito"
-  "## Comandos"
-  "## Mapa"
-  "## Invariantes"
-  "## Trampas conocidas"
-  "## Lectura bajo demanda"
-)
-actual=()
-while IFS= read -r line; do actual+=("$line"); done < <(awk '/^```/{c=!c} !c && /^## /' "$agents")
-
-if [[ "${#actual[@]}" -ne "${#expected[@]}" ]]; then
-  err "AGENTS.md has ${#actual[@]} level-2 headings, expected ${#expected[@]}"
-fi
-for i in "${!expected[@]}"; do
-  [[ "${actual[$i]:-}" == "${expected[$i]}" ]] || err "heading $((i + 1)) is '${actual[$i]:-<none>}', expected '${expected[$i]}'"
-done
-
-lines=$(wc -l < "$agents" | tr -d ' ')
-[[ "$lines" -le 500 ]] || err "AGENTS.md has $lines lines (max 500)"
-
-head -1 "$agents" | grep -q '^# ' || err "AGENTS.md line 1 must be a level-1 title"
-
+# Claude Code and Gemini CLI read AGENTS.md only through this import. A symlink
+# is not portable (Windows checkouts, harnesses that do not follow it).
 for f in CLAUDE.md GEMINI.md; do
-  if [[ ! -f "$dir/$f" ]]; then
-    err "$f missing"
-  elif [[ -L "$dir/$f" ]]; then
+  if [[ -L "$dir/$f" ]]; then
     err "$f is a symlink (must be a tracked file containing @AGENTS.md)"
+  elif [[ ! -f "$dir/$f" ]]; then
+    err "$f missing (must contain exactly @AGENTS.md)"
   elif [[ "$(tr -d '[:space:]' < "$dir/$f")" != "@AGENTS.md" ]]; then
     err "$f must contain exactly '@AGENTS.md'"
   fi
 done
 
-if [[ -f "$dir/PROJECT.md" ]]; then
-  grep -q '@PROJECT.md' "$agents" && err "AGENTS.md must not @import PROJECT.md"
-fi
+# PROJECT.md is read on demand: an import loads all of it into every session.
+# Only a real import counts (line start or after a space), not a mention in code.
+import_line=$(grep -nE '(^|[[:space:]])@(\./)?PROJECT\.md' "$agents" | head -1 | cut -d: -f1)
+[[ -z "$import_line" ]] || err "AGENTS.md:$import_line imports PROJECT.md; link it from 'Lectura bajo demanda' instead"
 
 # Local skills: single source in .agents/skills (read natively by Codex,
 # Antigravity and OpenCode) plus one relative symlink per skill for Claude Code.
+# A harness skips, without an error, a skill whose frontmatter it cannot use.
 skills_dir="$dir/.agents/skills"
 if [[ -d "$skills_dir" ]]; then
   for s in "$skills_dir"/*/SKILL.md; do
     [[ -f "$s" ]] || continue
     slug=$(basename "$(dirname "$s")")
     rel=".agents/skills/$slug/SKILL.md"
-    [[ "$(head -1 "$s")" == "---" ]] || err "$rel: frontmatter must start on line 1"
-    fm=$(awk 'NR==1 && /^---/{f=1; next} f && /^---/{exit} f' "$s")
-    name=$(printf '%s\n' "$fm" | awk '/^name:/{sub(/^name:[[:space:]]*/,""); print; exit}')
-    [[ "$name" == "$slug" ]] || err "$rel: name '$name' must match its folder"
-    desc=$(printf '%s\n' "$fm" | awk '/^description:/{f=1; sub(/^description:[[:space:]]*[>|]?-?[[:space:]]*/,""); printf "%s ", $0; next} f && /^[A-Za-z_-]+:/{exit} f{gsub(/^[[:space:]]+/,""); printf "%s ", $0}')
+    if [[ "$(head -1 "$s")" != "---" ]] || [[ -z "$(awk 'NR>1 && /^---[[:space:]]*$/{print NR; exit}' "$s")" ]]; then
+      err "$rel: frontmatter must open on line 1 and close with ---"
+      continue
+    fi
+    fm=$(awk 'NR==1{next} /^---[[:space:]]*$/{exit} {print}' "$s")
+    name=$(printf '%s\n' "$fm" | awk '/^name:/{sub(/^name:[[:space:]]*/,""); gsub(/["'\'']/,""); print; exit}')
+    [[ "$name" == "$slug" ]] || err "$rel: name '$name' must match its folder '$slug'"
+    # description: plain scalar, or a folded/literal block with indented lines.
+    desc=$(printf '%s\n' "$fm" | awk '
+      /^description:/{f=1; sub(/^description:[[:space:]]*[>|]?[-+]?[[:space:]]*/,""); printf "%s", $0; next}
+      f && /^[^[:space:]]/{exit}
+      f{gsub(/^[[:space:]]+/,""); printf " %s", $0}')
+    desc="${desc#"${desc%%[![:space:]]*}"}"
     dlen=$(printf '%s' "$desc" | wc -m | tr -d ' ')
-    [[ "$dlen" -gt 1 ]] || err "$rel: description is empty"
-    [[ "$dlen" -le 1025 ]] || err "$rel: description has $dlen characters (max 1024)"
-    extra=$(printf '%s\n' "$fm" | awk -F: '/^[A-Za-z_-]+:/{print $1}' | grep -vE '^(name|description)$' | tr '\n' ' ')
-    [[ -z "$extra" ]] || err "$rel: agent-specific frontmatter keys not allowed: $extra"
-    slines=$(wc -l < "$s" | tr -d ' ')
-    [[ "$slines" -lt 500 ]] || err "$rel: $slines lines (must be under 500)"
-    sbytes=$(wc -c < "$s" | tr -d ' ')
-    [[ "$sbytes" -lt 24000 ]] || err "$rel: $sbytes bytes (must be under 24000)"
-    if grep -nE '\$ARGUMENTS|\$\{?CLAUDE_[A-Z_]+\}?|mcp__[a-z]' "$s" > /dev/null; then
-      err "$rel: agent-specific substitution or tool id ($(grep -noE '\$ARGUMENTS|\$\{?CLAUDE_[A-Z_]+\}?|mcp__[a-zA-Z_]+' "$s" | head -3 | tr '\n' ' '))"
-    fi
-    if grep -nE '`(Read|Edit|Write|Bash|Grep|Glob|WebFetch|WebSearch|ToolSearch|TodoWrite)`' "$s" > /dev/null; then
-      err "$rel: agent-specific tool name ($(grep -noE '`(Read|Edit|Write|Bash|Grep|Glob|WebFetch|WebSearch|ToolSearch|TodoWrite)`' "$s" | head -3 | tr '\n' ' '))"
-    fi
+    [[ "$dlen" -gt 0 ]] || err "$rel: description is missing or empty"
+    [[ "$dlen" -le 1024 ]] || err "$rel: description has $dlen characters (max 1024)"
     link="$dir/.claude/skills/$slug"
     if [[ ! -L "$link" ]]; then
       err ".claude/skills/$slug must be a symlink to ../../.agents/skills/$slug"
@@ -83,12 +63,19 @@ if [[ -d "$skills_dir" ]]; then
   done
 fi
 
-# Nothing real may be tracked under .claude/skills: only symlinks.
+# Every tracked entry under .claude/skills is a symlink to an existing skill:
+# real content there is a second source that drifts, and a dangling link is a
+# skill Claude Code never loads.
 if git -C "$dir" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   while read -r mode _ _ path; do
-    [[ -z "${mode:-}" || "$mode" == "120000" ]] || err "$path: tracked content under .claude/skills must be a symlink into .agents/skills"
+    [[ -n "${mode:-}" ]] || continue
+    if [[ "$mode" != "120000" ]]; then
+      err "$path: tracked content under .claude/skills must be a symlink into .agents/skills"
+    elif [[ ! -f "$dir/$path/SKILL.md" ]]; then
+      err "$path: symlink does not resolve to a skill (no SKILL.md behind it)"
+    fi
   done < <(git -C "$dir" ls-files -s -- .claude/skills)
 fi
 
-[[ "$fail" -eq 0 ]] && echo "OK: $dir complies with the AI harness standard"
+[[ "$fail" -eq 0 ]] && echo "OK: $dir complies with the AI harness gate"
 exit "$fail"
