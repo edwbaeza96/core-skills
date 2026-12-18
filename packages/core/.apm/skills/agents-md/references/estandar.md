@@ -1,6 +1,6 @@
-# Estándar de AGENTS.md (v3, 2026-12-17)
+# Estándar de AGENTS.md (v3.1, 2026-12-18)
 
-Referencia de la skill `agents-md`: secciones 1–8 del estándar de harness de IA (idioma, estructura de `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, conservación de contenido, `PROJECT.md`, skills locales portables, comando único de verificación y CI). La parte automatizable la valida `scripts/check-agents-md.sh` (ruta relativa a la carpeta de la skill).
+Referencia de la skill `agents-md`: secciones 1–8 del estándar de harness de IA (idioma, estructura de `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, conservación de contenido, `PROJECT.md`, skills locales portables, comando único de verificación y CI). El gate de CI (`scripts/check-agents-md.sh`, ruta relativa a la carpeta de la skill) valida solo lo que rompe la carga del harness sin dar error (§3, la prohibición de importar `PROJECT.md` y el frontmatter y los symlinks de §6); el resto lo audita la skill.
 
 ## 1. Idioma
 
@@ -16,7 +16,7 @@ Referencia de la skill `agents-md`: secciones 1–8 del estándar de harness de 
 ## 2. AGENTS.md
 
 Máximo 500 líneas. Línea 1: `# <nombre-del-repo>`. Exactamente estos seis
-encabezados de nivel 2, en este orden (el validador los compara literal):
+encabezados de nivel 2, en este orden (la auditoría de la skill los compara literal; no es parte del gate de CI):
 
 ```
 ## Propósito
@@ -133,8 +133,9 @@ determinista (mismo commit y misma base → mismo resultado).
   `go run <módulo>@<versión>`: no toca `go.mod` ni el grafo de dependencias
   del servicio.
 - Nada que dependa de una base externa que cambia sola (govulncheck,
-  cargo-audit, npm audit): va en el target `vuln`, fuera de `verify`, y corre
-  semanal en `.github/workflows/vuln.yaml`.
+  cargo-audit, npm audit): va en el target `vuln`, fuera de `verify`, y se
+  corre a mano. No hay workflow propio: las alertas de Dependabot del repo
+  ya avisan de las dependencias vulnerables.
 - Tests sin caché (`-count=1` en Go) y sin orden aleatorio.
 - `BASE_REF` (default `origin/HEAD`) acota lo que depende del diff: el lint
   reporta solo issues nuevos desde `BASE_REF` y gitleaks revisa solo
@@ -164,7 +165,9 @@ carpeta de la skill):
 Target `harness` (todos los lenguajes):
 
 - `bash scripts/check-agents-md.sh .`: copia de `scripts/check-agents-md.sh`
-  de esta skill, versionada en el repo (CI no la descarga de otro repo).
+  de esta skill, versionada en el repo (CI no la descarga de otro repo). Solo
+  falla por lo que rompe la carga del harness: imports de `CLAUDE.md` y
+  `GEMINI.md`, `@PROJECT.md`, frontmatter y symlinks de skills.
 - actionlint sobre `.github/workflows/`.
 - gitleaks sobre `BASE_REF..HEAD`.
 
@@ -178,10 +181,9 @@ Target `harness` (todos los lenguajes):
   comentario, `fetch-depth: 0` y `persist-credentials: false` en el checkout,
   toolchain desde el archivo del repo (`go-version-file: go.mod`,
   `rust-toolchain.toml`, lockfile).
-- `.github/workflows/vuln.yaml` (plantilla Go: `references/ci/go-vuln.yaml`):
-  semanal y `workflow_dispatch`; ejecuta `make vuln`. No bloquea PRs.
 - Sonar queda desactivado: su workflow se renombra a `<nombre>.yaml.bk` (si
   vive como job dentro de otro workflow, se quita el job). Los workflows
   temporales que solo corrían build y tests (`tests.yaml`, `pr-tests.yaml`) se
-  borran: `ci.yaml` los reemplaza.
+  borran: `ci.yaml` los reemplaza. También los que solo corren después del
+  merge para validar una migración ya terminada.
 - Los workflows de release y deploy no se tocan.
