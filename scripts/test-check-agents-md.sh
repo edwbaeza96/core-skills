@@ -63,5 +63,8 @@ expect red "symlink with a wrong target" "rm .claude/skills/demo && ln -s ../../
 expect red "real content under .claude/skills" "mkdir -p .claude/skills/copy && cp .agents/skills/demo/SKILL.md .claude/skills/copy/" "must be a symlink into .agents/skills"
 expect red "dangling symlink under .claude/skills" "ln -s ../../.agents/skills/gone .claude/skills/gone" "does not resolve to a skill"
 
+expect green "untracked, ignored work plan" "mkdir -p .agents/plans/2026-12-18-demo && printf 'plan\\n' > .agents/plans/2026-12-18-demo/plan.md && printf '.agents/plans/\\n' > .gitignore"
+expect red "versioned work plan" "mkdir -p .agents/plans/2026-12-18-demo && printf 'plan\\n' > .agents/plans/2026-12-18-demo/plan.md" "work plans are never versioned"
+
 echo "test-check-agents-md: $n cases, $failures failure(s)"
 [[ "$failures" -eq 0 ]]

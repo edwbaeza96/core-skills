@@ -1,6 +1,6 @@
-# Estándar de AGENTS.md (v3.1, 2026-12-18)
+# Estándar de AGENTS.md (v3.2, 2026-12-18)
 
-Referencia de la skill `agents-md`: secciones 1–8 del estándar de harness de IA (idioma, estructura de `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, conservación de contenido, `PROJECT.md`, skills locales portables, comando único de verificación y CI). El gate de CI (`scripts/check-agents-md.sh`, ruta relativa a la carpeta de la skill) valida solo lo que rompe la carga del harness sin dar error (§3, la prohibición de importar `PROJECT.md` y el frontmatter y los symlinks de §6); el resto lo audita la skill.
+Referencia de la skill `agents-md`: secciones 1–8 del estándar de harness de IA (idioma, estructura de `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, conservación de contenido, `PROJECT.md`, skills locales portables, comando único de verificación y CI). El gate de CI (`scripts/check-agents-md.sh`, ruta relativa a la carpeta de la skill) valida solo lo que rompe la carga del harness sin dar error (§3, la prohibición de importar `PROJECT.md`, los planes versionados de §5 y el frontmatter y los symlinks de §6); el resto lo audita la skill.
 
 ## 1. Idioma
 
@@ -88,6 +88,14 @@ elimina (última fila), lista cada sección eliminada para revisión.
   actualízalas al nuevo destino. Una referencia rota es un defecto.
 - Lo que no es negocio (env vars, quick start, capas) va al README.
 - Si el repo no tiene PROJECT.md, no lo crees.
+- Repos con SDD (OpenSpec, carpeta `openspec/`): el negocio vive en
+  `openspec/specs/<capacidad>/spec.md` y no hay PROJECT.md. La tabla de
+  `## Lectura bajo demanda` apunta a las specs. Si un repo adopta OpenSpec y
+  tiene PROJECT.md, su contenido pasa a specs (skill
+  `openspec-create-spec-from-code`) y PROJECT.md se retira.
+- Los planes de trabajo (`.agents/plans/`, skill `create-plan`) nunca se
+  versionan: `.agents/plans/` va en `.gitignore` y el gate falla si hay un plan
+  trackeado.
 
 ## 6. Skills locales (portables entre agentes)
 

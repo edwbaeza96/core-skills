@@ -10,7 +10,15 @@ Las skills viven agrupadas en tres paquetes APM (`packages/core`, `packages/go`,
 
 - `verify`: ejecuta el comando único de verificación del repo (`AGENTS.md` § "Comandos", o `make verify` / `pnpm verify` / `./mvnw -B verify`) y reporta la cola real del output.
 - `tdd-fix`: corrige un bug con un test de regresión que falla primero, fix mínimo y verificación.
-- `agents-md`: crea o audita el `AGENTS.md` de un repo contra el estándar v3.1, incluidas las skills locales en `.agents/skills/` con symlink en `.claude/skills/` (incluye `scripts/check-agents-md.sh`).
+- `agents-md`: crea o audita el `AGENTS.md` de un repo contra el estándar v3.2 (`references/estandar.md`), incluidas las skills locales en `.agents/skills/` con symlink en `.claude/skills/`, el comando `make verify` y el `ci.yaml` (incluye `scripts/check-agents-md.sh` y plantillas en `references/ci/`).
+- `deterministify` (solo a pedido): convierte las convenciones que un repo ya tiene (Invariantes de `AGENTS.md`, specs, patrones del código) en reglas de lint o tests que fallan en segundos, con baseline que solo se achica.
+- `create-rule`: convierte una corrección o convención nueva en una regla determinista; si ninguna regla la cubre exacto, la deja en `AGENTS.md` con su porqué.
+- `create-plan` (solo a pedido): plan de trabajo por fases verticales con las ocho secciones del estándar de planes; se guarda en `.agents/plans/` y nunca se versiona.
+- `implement-plan-phase` (solo a pedido): implementa una fase del plan por invocación, marca el checklist, sugiere mensajes de commit y se detiene.
+- `create-pull-request`: título `type(TICKET): …` en inglés y cuerpo en español con evidencia, verificación real, pasos de deploy y rollback; un solo PR con todo hacia la rama destino.
+- `openspec-create-spec-from-code` (solo a pedido, repos con OpenSpec): specs base del comportamiento existente, con evidencia de tests y datos anonimizados; incluye el esquema `codely-spec-plan` adaptado.
+
+`deterministify`, `create-rule`, `create-plan`, `implement-plan-phase`, `create-pull-request` y `openspec-create-spec-from-code` están adaptadas de [CodelyTV/agent-harness](https://github.com/CodelyTV/agent-harness) (© Codely, MIT según su frontmatter) para uso interno del equipo: en español, sin atribución al agente, sin commits automáticos y con las convenciones de este harness.
 
 ### `packages/go`: servicios Go
 
@@ -34,6 +42,53 @@ Estas skills solo aplican a repos con el layout hexagonal de template-ddh-go. En
 - `change-ticket`: asegura que cada cambio de código tenga su ticket de Jira antes de la rama, el commit o el PR; elige el proyecto según el repo con `routing.md`, muestra un preview y crea solo tras tu confirmación.
 
 Requieren que el agente tenga conectados y autenticados los servidores MCP de Atlassian y, para `follow-ups`, de Gmail.
+
+## Harness de IA: qué es global y qué vive en cada repo
+
+| Pieza | Dónde vive | Quién la mantiene |
+|---|---|---|
+| Reglas globales del dueño (`~/.config/agents/AGENTS.md`, importadas por `CLAUDE.md`, Codex, Gemini y OpenCode) | Global, por máquina | dotfiles (chezmoi, template con `$rulesVersion`) |
+| Skills compartidas (este repo) | Global, por máquina: `~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills` | APM con `~/.apm/apm.yml` (dotfiles `dot_apm/apm.yml`) |
+| Estándar del harness y plantillas (`agents-md/references/estandar.md`, `references/ci/`) | Este repo | PR a `main` de core-skills |
+| `AGENTS.md` (seis secciones), `CLAUDE.md` y `GEMINI.md` con `@AGENTS.md` | Cada repo | El repo, auditado con la skill `agents-md` |
+| Negocio: `PROJECT.md`, o `openspec/specs/` en repos con SDD (sin PROJECT.md) | Cada repo | El repo |
+| Skills locales del repo: `.agents/skills/<slug>/` + symlink en `.claude/skills/<slug>` | Cada repo | El repo |
+| Gate: `make verify` (`pnpm verify` en TS) con el target `harness` y `scripts/check-agents-md.sh` (copia versionada) | Cada repo | Copia desde este repo; se sincroniza a mano |
+| CI: `.github/workflows/ci.yaml` que solo corre `make verify` | Cada repo | Plantilla en `agents-md/references/ci/` |
+| Planes de trabajo (`.agents/plans/`, `openspec/changes/**/plan.md`) | Local, nunca versionados | `.gitignore` del repo; el gate falla si hay uno trackeado |
+| Reglas deterministas (lint/tests) con `Enforced by:` en Invariantes | Cada repo | `deterministify` / `create-rule` |
+
+## Paso a paso
+
+### Instalar o actualizar las skills en tu máquina
+
+1. Aplica el manifiesto de dotfiles: `chezmoi apply ~/.apm/apm.yml` (solo ese archivo; revisa `chezmoi diff` antes de un `apply` completo).
+2. `apm install -g` la primera vez; `apm update -g` para tomar lo último de `main`.
+3. Verifica: `(cd ~/.apm && apm audit)` y que `~/.claude/skills`, `~/.agents/skills` y `~/.gemini/config/skills` tengan las skills nuevas.
+4. Claude Code no debe tener además los plugins `core|go|ops@core-skills`: verías cada skill dos veces. Quítalos con `claude plugin uninstall <plugin>@core-skills`.
+
+### Llevar un repo al estándar
+
+1. Ticket con `change-ticket` y rama `feat/<KEY>/<slug>`.
+2. Skill `agents-md` (crear o reestructurar): `AGENTS.md`, `CLAUDE.md`/`GEMINI.md`, `PROJECT.md` o specs, skills locales, `make verify` y `ci.yaml` desde `references/ci/`, copia de `scripts/check-agents-md.sh`, `.agents/plans/` en `.gitignore`, Sonar como `.bk`.
+3. `make verify` en verde local y en CI.
+4. PR con `create-pull-request`: uno por rama destino; a producción, rama propia desde la rama de producción con solo el cambio.
+
+### Cambiar el estándar o el gate
+
+1. Edita `agents-md/references/estandar.md`, `agents-md/SKILL.md` y, si el cambio es verificable, `agents-md/scripts/check-agents-md.sh` con su caso rojo y verde en `scripts/test-check-agents-md.sh`.
+2. `bash scripts/validate.sh && bash scripts/test-check-agents-md.sh && apm pack --check-versions --check-clean`.
+3. PR a `main`, merge y `apm update -g` en tu máquina.
+4. Propaga la copia del script a cada repo: `cp <core-skills>/packages/core/.apm/skills/agents-md/scripts/check-agents-md.sh scripts/` y PR. La auditoría de `agents-md` reporta una copia desactualizada.
+
+### Flujo diario con las skills
+
+1. `change-ticket`: ticket y rama.
+2. `create-plan` → `implement-plan-phase` (una fase por vez) en tareas grandes; en repos con SDD, `openspec-create-spec-from-code` antes de cambiar comportamiento sin spec.
+3. `verify` antes de dar algo por terminado; `tdd-fix` para bugs.
+4. `create-rule` cada vez que corriges al agente en algo que una regla puede revisar.
+5. `create-pull-request`: un solo PR con todo hacia la rama destino.
+6. `deterministify` una vez por repo (y cuando se acumulen convenciones escritas sin regla).
 
 ## Instalación con APM
 
@@ -123,7 +178,7 @@ El monorepo usa versionado `lockstep` (`apm.yml` raíz y cada `packages/*/apm.ym
 
 ```bash
 bash scripts/validate.sh         # JSON, manifests APM, catálogos y reglas de portabilidad (bash + python3)
-bash scripts/test-check-agents-md.sh  # casos que deben fallar y pasar del script del gate de agents-md
+bash scripts/test-check-agents-md.sh  # casos rojo/verde del gate de agents-md (planes versionados incluidos)
 bash scripts/check-agents.sh     # local: marketplace check, pack check, apm install -g aislado y apm audit
 ```
 

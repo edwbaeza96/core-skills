@@ -150,6 +150,19 @@ for path in sorted(root.glob("packages/*/.apm/skills/*/SKILL.md")):
     elif len(description) > 1024:
         fail(f"{rel(path)}: description has {len(description)} characters (max 1024)")
 
+# 4b. References shared between skills are copied (an installed skill cannot
+#     link into another skill's folder), so every copy must stay identical.
+SHARED_REFERENCES = [
+    ("packages/core/.apm/skills/deterministify", "packages/core/.apm/skills/create-rule", "references/escalones.md"),
+]
+for left, right, ref in SHARED_REFERENCES:
+    a, b = root / left / ref, root / right / ref
+    missing = [rel(x) for x in (a, b) if not x.is_file()]
+    if missing:
+        fail(f"shared reference missing: {', '.join(missing)}")
+    elif a.read_bytes() != b.read_bytes():
+        fail(f"{rel(a)} and {rel(b)} must be identical copies (edit both)")
+
 # 5. Generated marketplace catalogs exist and point to valid packages.
 expected_catalogs = [
     root / ".claude-plugin" / "marketplace.json",
